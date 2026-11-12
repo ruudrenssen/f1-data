@@ -1,0 +1,11 @@
+import type { IndexFile, RaceFile, SeasonFile } from './types';
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`${res.status} ${path}`);
+  return res.json() as Promise<T>;
+}
+
+export const fetchIndex = () => getJson<IndexFile>('/data/index.json');
+export const fetchRace = (raceId: number) => getJson<RaceFile>(`/data/races/${raceId}.json`);
+export const fetchSeason = (year: number) => getJson<SeasonFile>(`/data/seasons/${year}.json`);

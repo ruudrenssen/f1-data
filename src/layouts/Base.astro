@@ -9,8 +9,8 @@ const { title } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title} · F1 data</title>
     <style is:global>
-      :root { --bg: #fafafa; --fg: #15151e; --muted: #6b6b76; --line: #e3e3e8; --card: #fff; --accent: #e10600; color-scheme: light dark; }
-      @media (prefers-color-scheme: dark) { :root { --bg: #111117; --fg: #f1f1f4; --muted: #9a9aa6; --line: #2a2a33; --card: #1a1a22; } }
+      :root { --bg: #fafafa; --fg: #15151e; --muted: #6b6b76; --line: #e3e3e8; --card: #fff; --accent: #e10600; --band: rgb(255 200 0 / 0.14); color-scheme: light dark; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #111117; --fg: #f1f1f4; --muted: #9a9aa6; --line: #2a2a33; --card: #1a1a22; --band: rgb(255 200 0 / 0.07); } }
       * { box-sizing: border-box; }
       body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); }
       nav { display: flex; gap: 1.25rem; padding: 0.9rem 1rem; border-bottom: 1px solid var(--line); }

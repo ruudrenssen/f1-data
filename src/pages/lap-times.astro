@@ -1,0 +1,106 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/chart.css';
+---
+<Base title="Lap times">
+  <h1>Lap times</h1>
+  <div class="controls">
+    <label>Season <select id="season"></select></label>
+    <label>Race <select id="race"></select></label>
+  </div>
+  <div class="chips" id="drivers" aria-label="Drivers"></div>
+  <div class="chart" id="chart"></div>
+  <p class="muted">Shaded bands are laps run under the safety car, VSC or a red flag, detected from the field's lap times. Laps slower than the top of the chart are marked ▲. Dashed lines are the second driver of a team.</p>
+</Base>
+
+<script>
+  import { fetchIndex, fetchRace } from '../lib/data';
+  import { parseLapSelection, pickDrivers } from '../lib/selection';
+  import { renderLapTimes } from '../charts/lapTimes';
+  import { teamColor } from '../lib/teamColors';
+  import type { IndexFile, RaceFile } from '../lib/types';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const seasonSel = $<HTMLSelectElement>('season');
+  const raceSel = $<HTMLSelectElement>('race');
+  const chips = $<HTMLDivElement>('drivers');
+  const chart = $<HTMLDivElement>('chart');
+
+  let index: IndexFile;
+  let race: RaceFile | null = null;
+  let selected: number[] = [];
+
+  const fail = (msg: string) => { chart.innerHTML = `<p class="error">${msg}</p>`; };
+
+  function updateUrl() {
+    const p = new URLSearchParams({ season: seasonSel.value, race: raceSel.value });
+    if (race) p.set('drivers', selected.map((id) => race!.drivers.find((d) => d.driverId === id)!.code).join(','));
+    history.replaceState(null, '', `?${p}`);
+  }
+
+  function fillRaces(season: number, raceId: number) {
+    const s = index.seasons.find((s) => s.year === season)!;
+    raceSel.replaceChildren(...s.races.map((r) => new Option(`${r.round}. ${r.name}`, String(r.raceId), false, r.raceId === raceId)));
+  }
+
+  function drawChips() {
+    chips.replaceChildren(...race!.drivers.map((d) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.disabled = !d.hasLaps;
+      b.title = d.hasLaps ? `${d.name} (${d.team})` : `${d.name}: no laps`;
+      b.setAttribute('aria-pressed', String(selected.includes(d.driverId)));
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.setAttribute('aria-hidden', 'true');
+      sw.style.background = teamColor(d.constructorRef);
+      b.append(sw, d.code);
+      b.addEventListener('click', () => {
+        selected = selected.includes(d.driverId) ? selected.filter((id) => id !== d.driverId) : [...selected, d.driverId];
+        drawChips(); draw(); updateUrl();
+      });
+      return b;
+    }));
+  }
+
+  function draw() {
+    if (!race) return;
+    if (!selected.length) { chart.innerHTML = '<p class="muted">Pick one or more drivers.</p>'; return; }
+    renderLapTimes(chart, race, selected);
+  }
+
+  async function loadRace(raceId: number, codes: string[]) {
+    try {
+      race = await fetchRace(raceId);
+    } catch {
+      race = null;
+      chips.replaceChildren();
+      return fail("Couldn't load data for this race.");
+    }
+    selected = pickDrivers(codes, race);
+    drawChips(); draw(); updateUrl();
+  }
+
+  async function init() {
+    try { index = await fetchIndex(); } catch { return fail("Couldn't load the race list."); }
+    const params = new URLSearchParams(location.search);
+    const { season, raceId } = parseLapSelection(params, index);
+    seasonSel.replaceChildren(...[...index.seasons].reverse().map((s) => new Option(String(s.year), String(s.year), false, s.year === season)));
+    fillRaces(season, raceId);
+    await loadRace(raceId, (params.get('drivers') ?? '').split(',').filter(Boolean));
+
+    seasonSel.addEventListener('change', () => {
+      const s = index.seasons.find((s) => s.year === Number(seasonSel.value))!;
+      const last = s.races.at(-1)!.raceId;
+      fillRaces(s.year, last);
+      loadRace(last, race ? selected.map((id) => race!.drivers.find((d) => d.driverId === id)!.code) : []);
+    });
+    raceSel.addEventListener('change', () => {
+      loadRace(Number(raceSel.value), race ? selected.map((id) => race!.drivers.find((d) => d.driverId === id)!.code) : []);
+    });
+    let t: number | undefined;
+    addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(draw, 150); });
+  }
+  init();
+</script>
