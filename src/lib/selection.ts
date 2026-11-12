@@ -18,3 +18,13 @@ export function pickDrivers(codes: string[], race: Pick<RaceFile, 'drivers'>): n
   const picked = codes.map((c) => withLaps.find((d) => d.code === c)?.driverId).filter((id): id is number => id != null);
   return picked.length ? [...new Set(picked)] : withLaps.slice(0, 2).map((d) => d.driverId);
 }
+
+/** Season + from/to races; invalid races fall back to the season's last two (or the only one twice). */
+export function parseProgressSelection(params: URLSearchParams, index: IndexFile): { season: number; from: number; to: number } {
+  const season = index.seasons.find((s) => s.year === int(params.get('season'))) ?? index.seasons.at(-1)!;
+  const ids = season.races.map((r) => r.raceId);
+  const from = int(params.get('from'));
+  const to = int(params.get('to'));
+  if (from != null && to != null && ids.includes(from) && ids.includes(to)) return { season: season.year, from, to };
+  return { season: season.year, from: ids.at(-2) ?? ids.at(-1)!, to: ids.at(-1)! };
+}

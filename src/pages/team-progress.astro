@@ -1,0 +1,83 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/chart.css';
+---
+<Base title="Team progression">
+  <h1>Team progression</h1>
+  <div class="controls">
+    <label>Season <select id="season"></select></label>
+    <label>From <select id="from"></select></label>
+    <label>To <select id="to"></select></label>
+  </div>
+  <p class="subtitle">Relative to the field — a team can get faster and still show a loss.</p>
+  <div class="chart" id="chart"></div>
+  <p class="muted" id="missing" hidden></p>
+  <p class="muted">Each team's race pace is the median of its clean laps (no lap 1, pit laps or outliers), compared with the field. The change between the two races is shown in ms on a 90 s reference lap, so tracks of different lengths compare fairly. Laps behind the safety car or VSC are excluded. Wet races can still skew the numbers.</p>
+</Base>
+
+<style>
+  .subtitle { margin: 0 0 0.75rem; color: var(--muted); }
+</style>
+
+<script>
+  import { fetchIndex, fetchSeason } from '../lib/data';
+  import { parseProgressSelection } from '../lib/selection';
+  import { progressRows } from '../lib/progress';
+  import { renderTeamProgress } from '../charts/teamProgress';
+  import type { IndexFile, SeasonFile } from '../lib/types';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const seasonSel = $<HTMLSelectElement>('season');
+  const fromSel = $<HTMLSelectElement>('from');
+  const toSel = $<HTMLSelectElement>('to');
+  const chart = $<HTMLDivElement>('chart');
+  const missingEl = $<HTMLParagraphElement>('missing');
+
+  let index: IndexFile;
+  let season: SeasonFile | null = null;
+
+  const fail = (msg: string) => { chart.innerHTML = `<p class="error">${msg}</p>`; missingEl.hidden = true; };
+
+  function fillRaces(year: number, from: number, to: number) {
+    const races = index.seasons.find((s) => s.year === year)!.races;
+    const opts = (sel: number) => races.map((r) => new Option(`${r.round}. ${r.name}`, String(r.raceId), false, r.raceId === sel));
+    fromSel.replaceChildren(...opts(from));
+    toSel.replaceChildren(...opts(to));
+  }
+
+  function draw() {
+    if (!season) return;
+    const from = season.races.find((r) => r.raceId === Number(fromSel.value));
+    const to = season.races.find((r) => r.raceId === Number(toSel.value));
+    if (!from || !to) return fail("Couldn't load data for this season.");
+    const { rows, missing } = progressRows(from.teams, to.teams);
+    renderTeamProgress(chart, rows);
+    missingEl.hidden = missing.length === 0;
+    missingEl.textContent = `Not in both races: ${missing.join(', ')}`;
+    history.replaceState(null, '', `?${new URLSearchParams({ season: seasonSel.value, from: fromSel.value, to: toSel.value })}`);
+  }
+
+  async function loadSeason(year: number) {
+    try { season = await fetchSeason(year); } catch { season = null; return fail("Couldn't load data for this season."); }
+    draw();
+  }
+
+  async function init() {
+    try { index = await fetchIndex(); } catch { return fail("Couldn't load the race list."); }
+    const sel = parseProgressSelection(new URLSearchParams(location.search), index);
+    seasonSel.replaceChildren(...[...index.seasons].reverse().map((s) => new Option(String(s.year), String(s.year), false, s.year === sel.season)));
+    fillRaces(sel.season, sel.from, sel.to);
+    await loadSeason(sel.season);
+
+    seasonSel.addEventListener('change', () => {
+      const p = parseProgressSelection(new URLSearchParams({ season: seasonSel.value }), index);
+      fillRaces(p.season, p.from, p.to);
+      loadSeason(p.season);
+    });
+    fromSel.addEventListener('change', draw);
+    toSel.addEventListener('change', draw);
+    let t: number | undefined;
+    addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(draw, 150); });
+  }
+  init();
+</script>

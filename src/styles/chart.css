@@ -18,3 +18,7 @@
 .chip[aria-pressed="true"] { border-color: var(--fg); font-weight: 600; }
 .chip:disabled { opacity: 0.4; cursor: not-allowed; }
 .chip .swatch { width: 10px; height: 10px; border-radius: 50%; }
+.chart .team-name { fill: var(--fg); font-size: 12px; }
+.chart .no-data { fill: var(--muted); font-size: 11px; font-style: italic; }
+.chart .zero { stroke: var(--muted); }
+.chart .x-axis .tick line { stroke: var(--line); }

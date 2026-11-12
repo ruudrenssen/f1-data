@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseLapSelection, pickDrivers } from '../../src/lib/selection';
+import { parseLapSelection, parseProgressSelection, pickDrivers } from '../../src/lib/selection';
 import type { Driver, IndexFile, RaceFile } from '../../src/lib/types';
 
 const meta = (raceId: number, year: number, round: number) => ({ raceId, year, round, name: `R${raceId}`, date: '' });
@@ -32,4 +32,20 @@ describe('pickDrivers', () => {
   it('drops unknown codes', () => expect(pickDrivers(['VER', 'XXX'], race)).toEqual([1]));
   it('drops drivers without laps', () => expect(pickDrivers(['DNS', 'NOR'], race)).toEqual([3]));
   it('defaults to the first two finishers with laps', () => expect(pickDrivers([], race)).toEqual([1, 3]));
+});
+
+describe('parseProgressSelection', () => {
+  const oneRace: IndexFile = { seasons: [...index.seasons, { year: 2025, races: [meta(5, 2025, 1)] }] };
+  it('keeps a valid pair', () => {
+    expect(parseProgressSelection(new URLSearchParams('season=2023&from=1&to=2'), index)).toEqual({ season: 2023, from: 1, to: 2 });
+  });
+  it('falls back to the last two races when from is invalid', () => {
+    expect(parseProgressSelection(new URLSearchParams('season=2024&from=99&to=4'), index)).toEqual({ season: 2024, from: 3, to: 4 });
+  });
+  it('uses the same race twice in a one-race season', () => {
+    expect(parseProgressSelection(new URLSearchParams('season=2025'), oneRace)).toEqual({ season: 2025, from: 5, to: 5 });
+  });
+  it('falls back to the latest season', () => {
+    expect(parseProgressSelection(new URLSearchParams(''), index)).toEqual({ season: 2024, from: 3, to: 4 });
+  });
 });
