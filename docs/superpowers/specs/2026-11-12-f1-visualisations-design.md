@@ -64,12 +64,14 @@ Only races that have lap data are listed.
   "drivers": [ { "driverId": 830, "code": "VER", "name": "Max Verstappen", "constructorId": 9, "team": "Red Bull" } ],
   "laps":    { "830": [ { "lap": 1, "ms": 97284, "position": 1 } ] },
   "pits":    [ { "driverId": 830, "stop": 1, "lap": 17, "durationMs": 23412 } ],
-  "retirements": [ { "driverId": 4, "lap": 34, "status": "Hydraulics" } ]
+  "retirements": [ { "driverId": 4, "lap": 34, "status": "Hydraulics" } ],
+  "neutralised": [ { "from": 53, "to": 56 } ]
 }
 ```
 - `drivers` and team come from `results.csv` for that race.
 - `durationMs` is pit-lane duration from `pit_stops.csv` (`milliseconds`).
 - A retirement is any result whose status is not `Finished` and not `+N Lap(s)`; its lap is `results.laps`.
+- `neutralised` lists ranges of laps run under safety car, VSC or red flag (see "Safety car detection").
 
 ### `public/data/seasons/{year}.json`
 ```json
@@ -77,12 +79,23 @@ Only races that have lap data are listed.
 ```
 `ratio = teamCleanMedian / fieldCleanMedian`. A team without clean laps at a race gets `ratio: null`.
 
+## Safety car detection (`src/lib/neutralised.ts`)
+
+The CSVs have no safety car flags, so neutralised laps are inferred field-wide:
+
+- Race baseline = median over laps of the per-lap field median lap time.
+- A lap (other than lap 1) is **neutralised** when the field median for that lap is more than 115% of the baseline.
+- Consecutive neutralised laps are merged into ranges.
+
+This cannot tell a safety car from a VSC or a red flag; all three are treated as "neutralised". Spot check on the real data: 2021 Abu Dhabi flags lap 36 (VSC) and laps 53–56 (SC); 2023 Australia flags its SC and red-flag periods. The threshold is a constant so it can be tuned.
+
 ## Pace calculation (`src/lib/pace.ts`)
 
 Clean laps for a driver in a race exclude:
 - lap 1
+- neutralised laps (safety car / VSC / red flag), plus the first lap after each neutralised range (restart lap)
 - pit-in laps (the lap of a pit stop) and pit-out laps (the lap after)
-- any lap slower than 107% of that driver's median lap (removes safety car / VSC laps; the data has no SC flags)
+- any remaining lap slower than 107% of that driver's median lap (traffic, damage, spins)
 
 Team clean median = median of both drivers' clean laps pooled.
 Field clean median = median of all drivers' clean laps.
@@ -100,6 +113,7 @@ Positive = gained pace relative to the field.
 - Controls: season dropdown, race dropdown, driver chips coloured by team.
 - Chart: one line per selected driver. x = lap number, y = lap time formatted `m:ss.sss`.
 - Teammates share the team colour; the second driver is drawn dashed.
+- Neutralised laps are painted as a shaded band behind the lines across the full chart height, labelled "SC / VSC" at the top.
 - y-axis capped at ~110% of the field median lap; slower laps are pinned to the top edge with a ▲ marker.
 - Pit stop marker: dot on the line at the pit lap, label with duration (e.g. "23.4s").
 - Retirement marker: ✕ at the driver's last lap, label with the reason (e.g. "Hydraulics").
@@ -114,7 +128,7 @@ Positive = gained pace relative to the field.
 - Subtitle: "Relative to the field — a team can get faster and still show a loss."
 - Teams not present in both races are omitted and listed in a note below the chart.
 - Teams with `ratio: null` in either race show "no data" instead of a bar.
-- Footnote: wet races and heavy safety-car races skew the numbers.
+- Footnote: laps behind the safety car / VSC are excluded; wet races can still skew the numbers.
 
 ## Site shell
 
@@ -125,7 +139,7 @@ Positive = gained pace relative to the field.
 
 ## Testing
 
-- Vitest unit tests for `pace.ts` (clean-lap filter, medians, ratio, null handling) and the retirement classification, using a couple of known races.
+- Vitest unit tests for `neutralised.ts` (2021 Abu Dhabi laps 53–56 detected) and `pace.ts` (clean-lap filter, medians, ratio, null handling) and the retirement classification, using a couple of known races.
 - Playwright smoke tests: open a known race on each page and assert lines/bars and markers render.
 
 ## Repository
@@ -134,7 +148,8 @@ The folder is not a git repo yet. Run `git init`; `.gitignore` covers `node_modu
 
 ## Out of scope
 
-- Detecting wet or safety-car races automatically.
+- Detecting wet races automatically.
+- Distinguishing safety car from VSC or red flag (would need an external source such as race control messages).
 - Qualifying-based or results-based performance metrics.
 - Historic team colours beyond the fallback palette.
 - Any backend or database.
