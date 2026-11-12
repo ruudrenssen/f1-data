@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { carryDrivers, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers } from '../../src/lib/selection';
+import { carryDrivers, carryReference, parseGap, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference } from '../../src/lib/selection';
 import type { Driver, IndexFile, RaceFile } from '../../src/lib/types';
 
 const meta = (raceId: number, year: number, round: number) => ({ raceId, year, round, name: `R${raceId}`, date: '' });
@@ -78,5 +78,30 @@ describe('parsePitSelection', () => {
   it('falls back to the latest season with stationary times', () => {
     expect(parsePitSelection(new URLSearchParams('season=1990'), withOld)).toEqual({ season: 2024, race: 'season' });
     expect(parsePitSelection(new URLSearchParams(''), withOld)).toEqual({ season: 2024, race: 'season' });
+  });
+});
+
+describe('gap reference', () => {
+  it('parseGap', () => {
+    expect(parseGap('off', race)).toBeNull();
+    expect(parseGap(null, race)).toBe(1);
+    expect(parseGap('NOR', race)).toBe(3);
+    expect(parseGap('DNS', race)).toBe(1);
+    expect(parseGap('XXX', race)).toBe(1);
+  });
+  it('winner is the first finisher with laps', () => {
+    expect(winner({ drivers: [d(2, 'DNS', false), d(3, 'NOR')] })).toBe(3);
+  });
+  it('carryReference keeps a driver who raced, else the winner', () => {
+    expect(carryReference(4, race)).toBe(4);
+    expect(carryReference(99, race)).toBe(1);
+  });
+  it('withReference adds the reference once', () => {
+    expect(withReference([3], 1)).toEqual([3, 1]);
+    expect(withReference([1, 3], 1)).toEqual([1, 3]);
+    expect(withReference([3], null)).toEqual([3]);
+  });
+  it('pickDrivers takes a fallback count', () => {
+    expect(pickDrivers([], race, 5)).toEqual([1, 3, 4]);
   });
 });
