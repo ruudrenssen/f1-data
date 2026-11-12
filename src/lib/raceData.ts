@@ -4,10 +4,10 @@ import { teamRatios } from './pace';
 import { racePits } from './pitStops';
 import type { Driver, IndexFile, Lap, PitStop, RaceFile, Retirement, SeasonFile } from './types';
 
-export type Tables = Record<'races' | 'results' | 'lap_times' | 'pit_stops' | 'drivers' | 'constructors' | 'status', Row[]>;
+export type Tables = Record<'races' | 'results' | 'lap_times' | 'pit_stops' | 'stationary_stops' | 'drivers' | 'constructors' | 'status', Row[]>;
 
 export function loadTables(dir = 'csv'): Tables {
-  const names = ['races', 'results', 'lap_times', 'pit_stops', 'drivers', 'constructors', 'status'] as const;
+  const names = ['races', 'results', 'lap_times', 'pit_stops', 'stationary_stops', 'drivers', 'constructors', 'status'] as const;
   return Object.fromEntries(names.map((n) => [n, loadTable(n, dir)])) as Tables;
 }
 
@@ -36,6 +36,7 @@ function groupBy(rows: Row[], key: string): Map<string, Row[]> {
 export function buildRaceFiles(t: Tables): RaceFile[] {
   const lapsByRace = groupBy(t.lap_times, 'raceId');
   const pitsByRace = groupBy(t.pit_stops, 'raceId');
+  const stationaryByRace = groupBy(t.stationary_stops, 'raceId');
   const resultsByRace = groupBy(t.results, 'raceId');
   const drivers = new Map(t.drivers.map((d) => [d.driverId!, d]));
   const constructors = new Map(t.constructors.map((c) => [c.constructorId!, c]));
@@ -77,9 +78,13 @@ export function buildRaceFiles(t: Tables): RaceFile[] {
       driverId: num(p.driverId)!, stop: num(p.stop)!, lap: num(p.lap)!, durationMs: num(p.milliseconds),
     }));
 
+    const stationary = (stationaryByRace.get(race.raceId!) ?? []).map((s) => ({
+      driverId: num(s.driverId)!, lap: num(s.lap)!, ms: num(s.milliseconds)!,
+    }));
+
     out.push({
       race: { raceId: num(race.raceId)!, year: num(race.year)!, round: num(race.round)!, name: race.name!, date: race.date! },
-      drivers: raceDrivers, laps, pits, retirements, neutralised: detectNeutralised(laps),
+      drivers: raceDrivers, laps, pits, stationary, retirements, neutralised: detectNeutralised(laps),
     });
   }
   return out;
@@ -99,13 +104,14 @@ export function buildSeasonFiles(races: RaceFile[]): SeasonFile[] {
 
 export function buildIndex(races: RaceFile[]): IndexFile {
   const byYear = new Map<number, RaceFile['race'][]>();
+  const stationary = new Set(races.filter((r) => r.stationary.length > 0).map((r) => r.race.raceId));
   for (const r of races) {
     if (!byYear.has(r.race.year)) byYear.set(r.race.year, []);
     byYear.get(r.race.year)!.push(r.race);
   }
   return {
     seasons: [...byYear].sort(([a], [b]) => a - b).map(([year, rs]) => ({
-      year, hasPits: races.some((r) => r.race.year === year && r.pits.length > 0), races: [...rs].sort((a, b) => a.round - b.round),
-    })),
+      year, races: [...rs].sort((a, b) => a.round - b.round),
+    })).map((s) => ({ ...s, stationaryRaceIds: s.races.map((r) => r.raceId).filter((id) => stationary.has(id)) })),
   };
 }

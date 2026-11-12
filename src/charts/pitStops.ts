@@ -24,13 +24,14 @@ export function renderPitStops(el: HTMLElement, rows: PitRow[], colors: Map<stri
 
   const x = d3.scaleBand<number>().domain(rows.map((r) => r.constructorId)).range([0, innerW]).padding(0.25);
   const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.ms)! * 1.08]).range([innerH, 0]).nice();
+  const tickDigits = y.domain()[1] <= 5000 ? 1 : 0;
 
   const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('width', width).attr('height', height)
-    .attr('role', 'img').attr('aria-label', 'Pit lane time per team, fastest on the left');
+    .attr('role', 'img').attr('aria-label', 'Stationary pit stop time per team, fastest on the left');
   const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
   g.append('g').attr('class', 'y-axis')
-    .call(d3.axisLeft(y).ticks(5).tickFormat((v) => `${+v / 1000} s`).tickSize(-innerW))
+    .call(d3.axisLeft(y).ticks(5).tickFormat((v) => `${(+v / 1000).toFixed(tickDigits)} s`).tickSize(-innerW))
     .call((a) => a.select('.domain').remove());
 
   const xAxis = g.append('g').attr('class', 'x-axis').attr('transform', `translate(0,${innerH})`)
@@ -55,6 +56,6 @@ export function renderPitStops(el: HTMLElement, rows: PitRow[], colors: Map<stri
     // Narrow columns: drop the unit (the axis has it) and shrink the label so neighbours don't overlap.
     const narrow = bw < 40;
     g.append('text').attr('class', 'bar-label').attr('x', cx + bw / 2).attr('y', y(r.ms) - 6).attr('text-anchor', 'middle')
-      .style('font-size', narrow ? '9px' : null).text(narrow ? (r.ms / 1000).toFixed(1) : formatSeconds(r.ms));
+      .style('font-size', narrow ? '9px' : '').text(narrow ? (r.ms / 1000).toFixed(1) : formatSeconds(r.ms));
   }
 }
