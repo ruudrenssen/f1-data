@@ -1,0 +1,91 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/chart.css';
+---
+<Base title="Pit stops">
+  <h1>Pit stops</h1>
+  <div class="controls">
+    <label>Season <select id="season"></select></label>
+    <label>Race <select id="race"></select></label>
+  </div>
+  <p class="subtitle">Pit lane time per team, fastest on the left.</p>
+  <div class="chart" id="chart"></div>
+  <p class="muted" id="missing" hidden></p>
+  <p class="muted">Times are from pit lane entry to exit, not the time the car stands still. Each team's value is the median of its stops. Stops over a minute (cars held under a red flag) are left out, and so are stops slower than 1.3× or faster than 0.8× the race median (penalties, repairs). For a whole season, each team is compared with the field in every race, so tracks with long or short pit lanes don't count against teams that missed them. The result is shown on the season's average pit lane time.</p>
+</Base>
+
+<style>
+  .subtitle { margin: 0 0 0.75rem; color: var(--muted); }
+</style>
+
+<script>
+  import { fetchIndex, fetchSeason } from '../lib/data';
+  import { parsePitSelection } from '../lib/selection';
+  import { pitRows, seasonPitRows } from '../lib/pitStops';
+  import { renderPitStops } from '../charts/pitStops';
+  import { assignTeamColors } from '../lib/teamColors';
+  import type { IndexFile, SeasonFile } from '../lib/types';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const seasonSel = $<HTMLSelectElement>('season');
+  const raceSel = $<HTMLSelectElement>('race');
+  const chart = $<HTMLDivElement>('chart');
+  const missingEl = $<HTMLParagraphElement>('missing');
+
+  let index: IndexFile;
+  let season: SeasonFile | null = null;
+  let loading = 0;
+
+  const fail = (msg: string) => { chart.innerHTML = `<p class="error">${msg}</p>`; missingEl.hidden = true; };
+
+  function fillRaces(year: number, race: number | 'season') {
+    const races = index.seasons.find((s) => s.year === year)!.races;
+    raceSel.replaceChildren(
+      new Option('Whole season', 'season', false, race === 'season'),
+      ...races.map((r) => new Option(`${r.round}. ${r.name}`, String(r.raceId), false, r.raceId === race)),
+    );
+  }
+
+  function draw() {
+    if (!season) return;
+    const whole = raceSel.value === 'season';
+    const race = season.races.find((r) => r.raceId === Number(raceSel.value));
+    if (!whole && !race) return fail("Couldn't load data for this race.");
+    const { rows, missing } = whole ? seasonPitRows(season.races.map((r) => r.pits)) : pitRows(race!.pits);
+    // One colour assignment per season, so a team keeps its colour whichever race is shown.
+    const colors = assignTeamColors(season.races.flatMap((r) => r.teams.map((t) => t.constructorRef)));
+    renderPitStops(chart, rows, colors, whole ? 'season' : 'race');
+    missingEl.hidden = missing.length === 0 || rows.length === 0;
+    missingEl.textContent = `No clean pit stops: ${missing.join(', ')}`;
+    history.replaceState(null, '', `?${new URLSearchParams({ season: seasonSel.value, race: raceSel.value })}`);
+  }
+
+  async function loadSeason(year: number) {
+    const ticket = ++loading;
+    let s: SeasonFile;
+    try { s = await fetchSeason(year); } catch { if (ticket === loading) { season = null; fail("Couldn't load data for this season."); } return; }
+    if (ticket !== loading) return; // a newer season was picked meanwhile
+    season = s;
+    draw();
+  }
+
+  async function init() {
+    try { index = await fetchIndex(); } catch { return fail("Couldn't load the race list."); }
+    if (!index.seasons.some((s) => s.hasPits)) return fail('No pit stop data available.');
+    const sel = parsePitSelection(new URLSearchParams(location.search), index);
+    seasonSel.replaceChildren(...index.seasons.filter((s) => s.hasPits).reverse()
+      .map((s) => new Option(String(s.year), String(s.year), false, s.year === sel.season)));
+    fillRaces(sel.season, sel.race);
+    await loadSeason(sel.season);
+
+    seasonSel.addEventListener('change', () => {
+      const year = Number(seasonSel.value);
+      fillRaces(year, 'season');
+      loadSeason(year);
+    });
+    raceSel.addEventListener('change', draw);
+    let t: number | undefined;
+    addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(draw, 150); });
+  }
+  init();
+</script>
