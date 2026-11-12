@@ -6,7 +6,7 @@ test('shows a bar or "no data" per team for 2024', async ({ page }) => {
   await expect(page.locator('.team-bar, .no-data').first()).toBeVisible();
   expect(await page.locator('.team-bar, .no-data').count()).toBeGreaterThanOrEqual(10);
   const first = (await page.locator('.bar-label').first().textContent())!;
-  expect(first.startsWith('+') || first === '0 ms').toBe(true);
+  expect(first.startsWith('−') || first === '0 ms').toBe(true);
 });
 
 test('keeps the selection in the URL', async ({ page }) => {

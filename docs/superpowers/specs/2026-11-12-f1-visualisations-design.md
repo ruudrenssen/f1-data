@@ -124,7 +124,7 @@ Positive = gained pace relative to the field.
 
 - URL: `?season=2024&from=1121&to=1130`
 - Controls: season dropdown, "from" race and "to" race dropdowns.
-- Chart: diverging horizontal bars. y = teams sorted by gain (largest first). x = ms gained/lost on a 90 s reference lap, zero centred. Gains right, losses left. Bars in team colour, labelled e.g. "+312 ms".
+- Chart: diverging horizontal bars. y = teams sorted by gain, lowest first (biggest loss on top, biggest gain at the bottom). x = ms gained/lost on a 90 s reference lap, zero centred. Gains right, losses left. Bars in team colour, labelled e.g. "+312 ms".
 - Subtitle: "Relative to the field — a team can get faster and still show a loss."
 - Teams not present in both races are omitted and listed in a note below the chart.
 - Teams with `ratio: null` in either race show "no data" instead of a bar.
