@@ -119,7 +119,9 @@ export function renderLapTimes(el: HTMLElement, race: RaceFile, driverIds: numbe
     }
 
     const ret = race.retirements.find((r) => r.driverId === d.driverId);
-    const retLap = ret && (byLap.get(ret.lap) ?? last);
+    // In gap mode a line can end before the driver retired (the reference retired first): no marker then.
+    const cutShort = gapMode && (last?.lap ?? 0) < (race.laps[d.driverId]?.at(-1)?.lap ?? 0);
+    const retLap = ret && (byLap.get(ret.lap) ?? (cutShort ? undefined : last));
     if (ret && retLap) {
       const m = layer.append('g').attr('class', 'retire-marker').attr('transform', `translate(${x(retLap.lap)},${clampY(retLap.v)})`);
       m.append('path').attr('d', 'M-5,-5L5,5M-5,5L5,-5').attr('stroke', color).attr('stroke-width', 2.5);

@@ -28,6 +28,11 @@ describe('cumulativeGaps', () => {
     expect(g.map((p) => p.position)).toEqual([2, 2]);
     expect(g.map((p) => p.lap)).toEqual([1, 2]);
   });
+  it('ignores duplicated lap rows (1988/1989 Brazil data)', () => {
+    const laps = synthetic(2, 3, 90000, (d) => (d === 2 ? 91000 : undefined));
+    for (const id of [1, 2]) laps[id] = laps[id].flatMap((l) => [l, l]);
+    expect(gaps(laps, 1, 2)).toEqual([1000, 2000, 3000]);
+  });
   it('real race: RUS retires in 2021 Abu Dhabi', () => {
     const laps = lapsByDriver(raceId(2021, 'Abu Dhabi'));
     const rusLaps = laps[847].length;

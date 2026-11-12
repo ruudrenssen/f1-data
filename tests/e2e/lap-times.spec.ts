@@ -104,3 +104,10 @@ test('switching race keeps a reference who raced', async ({ page }) => {
   await expect(page.locator('#ref')).toHaveValue('1');
   await expect(page).toHaveURL(/gap=HAM/);
 });
+
+test('no retirement marker after the reference driver retired', async ({ page }) => {
+  // RUS retired on lap 26, PER on lap 55: PER's line stops at 26 and must not claim he retired there.
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&drivers=PER&gap=RUS`);
+  await expect(page.locator('path.driver-line')).toHaveCount(2);
+  await expect(page.locator('.retire-label', { hasText: 'Engine' })).toHaveCount(0);
+});

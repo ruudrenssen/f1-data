@@ -7,17 +7,18 @@ export type GapPoint = { lap: number; gapMs: number; position: number };
  * Laps are matched by number; a line stops at the first lap that either driver lacks.
  */
 export function cumulativeGaps(laps: Record<string, Lap[]>, refId: number): Record<string, GapPoint[]> {
-  const ref = new Map((laps[refId] ?? []).map((l) => [l.lap, l.ms]));
+  // Keyed by lap number: some races (1988/1989 Brazil) store every lap row twice.
+  const byLap = (ls: Lap[] = []) => new Map(ls.map((l) => [l.lap, l]));
+  const ref = byLap(laps[refId]);
   const out: Record<string, GapPoint[]> = {};
   for (const [id, ls] of Object.entries(laps)) {
+    const own = byLap(ls);
     const pts: GapPoint[] = [];
     let gap = 0;
-    for (let i = 0; i < ls.length; i++) {
-      const l = ls[i];
-      const r = ref.get(l.lap);
-      if (l.lap !== i + 1 || r == null) break;
-      gap += l.ms - r;
-      pts.push({ lap: l.lap, gapMs: gap, position: l.position });
+    for (let lap = 1; own.has(lap) && ref.has(lap); lap++) {
+      const l = own.get(lap)!;
+      gap += l.ms - ref.get(lap)!.ms;
+      pts.push({ lap, gapMs: gap, position: l.position });
     }
     out[id] = pts;
   }
