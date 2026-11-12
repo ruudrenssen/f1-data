@@ -3,3 +3,6 @@ dist/
 .astro/
 public/data/
 .DS_Store
+.superpowers/
+test-results/
+playwright-report/

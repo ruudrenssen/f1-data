@@ -1,0 +1,29 @@
+{
+  "name": "f1-data",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "data": "tsx scripts/build-data.ts",
+    "predev": "npm run data",
+    "dev": "astro dev",
+    "prebuild": "npm run data",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "vitest run",
+    "e2e": "playwright test --trace off"
+  },
+  "dependencies": {
+    "astro": "^7.4.11",
+    "d3": "^7.9.2",
+    "d3-dsv": "^3.0.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/d3": "^7.4.3",
+    "@types/d3-dsv": "^3.0.7",
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

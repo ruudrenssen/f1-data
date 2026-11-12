@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Home">
+  <h1>F1 data visualisations</h1>
+  <p>Interactive charts built from the Ergast-style Formula 1 dataset.</p>
+  <ul class="cards">
+    <li><a href="/lap-times">Lap times</a><p class="muted">Lap-by-lap times per driver, with pit stops, retirements and safety car periods.</p></li>
+    <li><a href="/team-progress">Team progression</a><p class="muted">Race pace gained or lost per team, relative to the field, between two races.</p></li>
+  </ul>
+</Base>
+<style>
+  .cards { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .cards li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
+  .cards a { font-weight: 600; color: var(--fg); }
+</style>
