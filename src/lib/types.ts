@@ -1,0 +1,10 @@
+export type LapRange = { from: number; to: number };
+export type Lap = { lap: number; ms: number; position: number };
+export type Driver = { driverId: number; code: string; name: string; constructorId: number; constructorRef: string; team: string; hasLaps: boolean };
+export type PitStop = { driverId: number; stop: number; lap: number; durationMs: number | null };
+export type Retirement = { driverId: number; lap: number; status: string };
+export type RaceMeta = { raceId: number; year: number; round: number; name: string; date: string };
+export type RaceFile = { race: RaceMeta; drivers: Driver[]; laps: Record<string, Lap[]>; pits: PitStop[]; retirements: Retirement[]; neutralised: LapRange[] };
+export type TeamRatio = { constructorId: number; constructorRef: string; team: string; ratio: number | null };
+export type SeasonFile = { year: number; races: { raceId: number; teams: TeamRatio[] }[] };
+export type IndexFile = { seasons: { year: number; races: RaceMeta[] }[] };

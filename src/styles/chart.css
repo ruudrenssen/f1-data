@@ -1,0 +1,24 @@
+.chart { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem; min-height: 320px; }
+.chart svg { display: block; max-width: 100%; height: auto; font-size: 12px; }
+.chart .tick text, .chart .axis-title { fill: var(--muted); }
+.chart .tick line { stroke: var(--line); }
+.chart .x-axis .domain { stroke: var(--muted); }
+.chart rect.neutralised { fill: var(--band); pointer-events: none; }
+.chart .band-label { fill: var(--muted); font-size: 11px; pointer-events: none; }
+.chart .driver-line, .chart .end-label, .chart .crosshair { pointer-events: none; }
+.chart .end-label, .chart .marker-label, .chart .bar-label { fill: var(--fg); font-size: 11px; }
+.chart .marker-dot { stroke: var(--card); stroke-width: 2; }
+.chart .marker-label.hover-only { display: none; }
+.chart .crosshair { stroke: var(--muted); stroke-dasharray: 2 3; }
+.chart .pit-marker, .chart .retire-marker, .chart .over-cap { cursor: default; }
+.tooltip { position: absolute; pointer-events: none; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.55rem; font-size: 12px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); transition: opacity 0.1s; min-width: 120px; }
+.tooltip td { padding: 0 0.4rem 0 0; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
+.chip { font: inherit; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.55rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: var(--fg); font-weight: 600; }
+.chip:disabled { opacity: 0.4; cursor: not-allowed; }
+.chip .swatch { width: 10px; height: 10px; border-radius: 50%; }
+.chart .team-name { fill: var(--fg); font-size: 12px; }
+.chart .no-data { fill: var(--muted); font-size: 11px; font-style: italic; }
+.chart .zero { stroke: var(--muted); }
+.chart .x-axis .tick line { stroke: var(--line); }
