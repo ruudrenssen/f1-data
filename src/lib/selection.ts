@@ -34,3 +34,13 @@ export function carryDrivers(prevIds: number[], race: Pick<RaceFile, 'drivers'>)
   const ids = prevIds.filter((id) => race.drivers.some((d) => d.driverId === id && d.hasLaps));
   return ids.length ? ids : pickDrivers([], race);
 }
+
+export type PitSelection = { season: number; race: number | 'season' };
+
+/** Season (only years with pit data) + one race or the whole season, which is also the fallback. */
+export function parsePitSelection(params: URLSearchParams, index: IndexFile): PitSelection {
+  const seasons = index.seasons.filter((s) => s.hasPits);
+  const season = seasons.find((s) => s.year === int(params.get('season'))) ?? seasons.at(-1)!;
+  const race = int(params.get('race'));
+  return { season: season.year, race: race != null && season.races.some((r) => r.raceId === race) ? race : 'season' };
+}

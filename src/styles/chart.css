@@ -22,3 +22,6 @@
 .chart .no-data { fill: var(--muted); font-size: 11px; font-style: italic; }
 .chart .zero { stroke: var(--muted); }
 .chart .x-axis .tick line { stroke: var(--line); }
+.chart .y-axis .tick line { stroke: var(--line); }
+.chart .x-axis .team-name { fill: var(--fg); }
+.chart .pit-column { cursor: default; }

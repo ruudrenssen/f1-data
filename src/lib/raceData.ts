@@ -1,6 +1,7 @@
 import { loadTable, num, type Row } from './csv';
 import { detectNeutralised } from './neutralised';
 import { teamRatios } from './pace';
+import { racePits } from './pitStops';
 import type { Driver, IndexFile, Lap, PitStop, RaceFile, Retirement, SeasonFile } from './types';
 
 export type Tables = Record<'races' | 'results' | 'lap_times' | 'pit_stops' | 'drivers' | 'constructors' | 'status', Row[]>;
@@ -92,7 +93,7 @@ export function buildSeasonFiles(races: RaceFile[]): SeasonFile[] {
   }
   return [...byYear].sort(([a], [b]) => a - b).map(([year, rs]) => ({
     year,
-    races: [...rs].sort((a, b) => a.race.round - b.race.round).map((r) => ({ raceId: r.race.raceId, teams: teamRatios(r) })),
+    races: [...rs].sort((a, b) => a.race.round - b.race.round).map((r) => ({ raceId: r.race.raceId, teams: teamRatios(r), pits: racePits(r) })),
   }));
 }
 
@@ -103,6 +104,8 @@ export function buildIndex(races: RaceFile[]): IndexFile {
     byYear.get(r.race.year)!.push(r.race);
   }
   return {
-    seasons: [...byYear].sort(([a], [b]) => a - b).map(([year, rs]) => ({ year, races: [...rs].sort((a, b) => a.round - b.round) })),
+    seasons: [...byYear].sort(([a], [b]) => a - b).map(([year, rs]) => ({
+      year, hasPits: races.some((r) => r.race.year === year && r.pits.length > 0), races: [...rs].sort((a, b) => a.round - b.round),
+    })),
   };
 }

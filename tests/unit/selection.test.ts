@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { carryDrivers, parseLapSelection, parseProgressSelection, pickDrivers } from '../../src/lib/selection';
+import { carryDrivers, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers } from '../../src/lib/selection';
 import type { Driver, IndexFile, RaceFile } from '../../src/lib/types';
 
 const meta = (raceId: number, year: number, round: number) => ({ raceId, year, round, name: `R${raceId}`, date: '' });
 const index: IndexFile = {
   seasons: [
-    { year: 2023, races: [meta(1, 2023, 1), meta(2, 2023, 2)] },
-    { year: 2024, races: [meta(3, 2024, 1), meta(4, 2024, 2)] },
+    { year: 2023, hasPits: true, races: [meta(1, 2023, 1), meta(2, 2023, 2)] },
+    { year: 2024, hasPits: true, races: [meta(3, 2024, 1), meta(4, 2024, 2)] },
   ],
 };
 
@@ -35,7 +35,7 @@ describe('pickDrivers', () => {
 });
 
 describe('parseProgressSelection', () => {
-  const oneRace: IndexFile = { seasons: [...index.seasons, { year: 2025, races: [meta(5, 2025, 1)] }] };
+  const oneRace: IndexFile = { seasons: [...index.seasons, { year: 2025, hasPits: true, races: [meta(5, 2025, 1)] }] };
   it('keeps a valid pair', () => {
     expect(parseProgressSelection(new URLSearchParams('season=2023&from=1&to=2'), index)).toEqual({ season: 2023, from: 1, to: 2 });
   });
@@ -58,5 +58,22 @@ describe('carryDrivers', () => {
   });
   it('drops drivers without laps and falls back to defaults when none remain', () => {
     expect(carryDrivers([12], next)).toEqual([10, 11]);
+  });
+});
+
+describe('parsePitSelection', () => {
+  const withOld: IndexFile = { seasons: [{ year: 1990, hasPits: false, races: [meta(9, 1990, 1)] }, ...index.seasons, { year: 2025, hasPits: false, races: [meta(5, 2025, 1)] }] };
+  it('keeps a valid race', () => {
+    expect(parsePitSelection(new URLSearchParams('season=2023&race=2'), withOld)).toEqual({ season: 2023, race: 2 });
+  });
+  it('keeps the whole season', () => {
+    expect(parsePitSelection(new URLSearchParams('season=2023&race=season'), withOld)).toEqual({ season: 2023, race: 'season' });
+  });
+  it('defaults to the whole season for a missing or unknown race', () => {
+    expect(parsePitSelection(new URLSearchParams('season=2023&race=3'), withOld)).toEqual({ season: 2023, race: 'season' });
+  });
+  it('falls back to the latest season with pit data', () => {
+    expect(parsePitSelection(new URLSearchParams('season=1990'), withOld)).toEqual({ season: 2024, race: 'season' });
+    expect(parsePitSelection(new URLSearchParams(''), withOld)).toEqual({ season: 2024, race: 'season' });
   });
 });

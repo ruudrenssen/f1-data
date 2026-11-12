@@ -56,7 +56,13 @@ describe('built files from the real data', () => {
     const seasons = buildSeasonFiles(races);
     const s2021 = seasons.find((s) => s.year === 2021)!;
     expect(s2021.races.find((r) => r.raceId === abuDhabi.race.raceId)!.teams.length).toBe(10);
+    const pits = s2021.races.find((r) => r.raceId === abuDhabi.race.raceId)!.pits;
+    expect(pits.teams.length).toBe(10);
+    expect(pits.fieldMs).toBeGreaterThan(15000);
+    expect(pits.fieldMs).toBeLessThan(40000);
     const index = buildIndex(races);
+    expect(index.seasons.find((s) => s.year === 2021)!.hasPits).toBe(true);
+    expect(index.seasons.find((s) => s.year === 1990)?.hasPits ?? false).toBe(false);
     const years = index.seasons.map((s) => s.year);
     expect(years).toEqual([...years].sort((a, b) => a - b));
     const rounds = index.seasons[0].races.map((r) => r.round);
