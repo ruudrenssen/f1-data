@@ -25,3 +25,5 @@
 .chart .y-axis .tick line { stroke: var(--line); }
 .chart .x-axis .team-name { fill: var(--fg); }
 .chart .pit-column { cursor: default; }
+.chip.ref { border-width: 2px; border-color: var(--fg); }
+.chip[aria-disabled="true"] { cursor: default; }
