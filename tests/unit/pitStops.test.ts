@@ -1,46 +1,44 @@
 import { describe, it, expect } from 'vitest';
-import { cleanStops, racePits, pitRows, seasonPitRows, PIT_LOW, PIT_HIGH, PIT_MAX_MS } from '../../src/lib/pitStops';
-import type { Driver, PitStop, RacePits } from '../../src/lib/types';
+import { cleanStops, racePits, pitRows, seasonPitRows } from '../../src/lib/pitStops';
+import type { Driver, RacePits } from '../../src/lib/types';
 
 const driver = (driverId: number, constructorId: number): Driver => ({
   driverId, code: `D${driverId}`, name: `Driver ${driverId}`, constructorId, constructorRef: `t${constructorId}`, team: `Team ${constructorId}`, hasLaps: true,
 });
-const pit = (driverId: number, durationMs: number | null, stop = 1): PitStop => ({ driverId, stop, lap: 10 + stop, durationMs });
 
 describe('cleanStops', () => {
-  it('uses 0.8× and 1.3× the median as bounds', () => {
-    expect(PIT_LOW).toBe(0.8);
-    expect(PIT_HIGH).toBe(1.3);
+  it('drops stops above the upper quartile + 1.5 × the interquartile range', () => {
+    // Q1 = 2.5, Q3 = 3.2, fence = 4.25: the 5 s penalty stop and the 12 s wheel problem go.
+    expect(cleanStops([2200, 2400, 2500, 2600, 2800, 3000, 3200, 5000, 12000])).toEqual([2200, 2400, 2500, 2600, 2800, 3000, 3200]);
   });
-  it('drops stops far from the race median and keeps the rest', () => {
-    expect(cleanStops([20000, 21000, 22000, 23000, 60000, 12000])).toEqual([20000, 21000, 22000, 23000]);
+  it('keeps 3.3 s and drops 4.6 s and up at Austin 2024 (OpenF1 data)', () => {
+    const austin = [2.2, 2.3, 2.5, 2.5, 2.5, 2.6, 2.6, 2.6, 2.6, 2.7, 2.7, 2.8, 2.9, 3.0, 3.0, 3.0, 3.0, 3.3, 4.6, 4.7, 6.9, 8.0, 12.5].map((s) => s * 1000);
+    const kept = cleanStops(austin);
+    expect(Math.max(...kept)).toBe(3300);
+    expect(kept).toHaveLength(18);
   });
-  it('keeps stops exactly on the bounds', () => {
-    expect(cleanStops([16000, 20000, 20000, 26000])).toEqual([16000, 20000, 20000, 26000]);
-  });
-  it('ignores stops over a minute (red flags) before taking the median', () => {
-    expect(PIT_MAX_MS).toBe(60000);
-    // Monaco 2024: most stops were made under the red flag and last ~40 minutes.
-    expect(cleanStops([24000, 24200, 24400, 2_300_000, 2_350_000, 2_360_000, 2_370_000])).toEqual([24000, 24200, 24400]);
+  it('drops stops of zero or less', () => {
+    expect(cleanStops([0, 2400, 2500, 2600])).toEqual([2400, 2500, 2600]);
   });
   it('returns nothing for no stops', () => expect(cleanStops([])).toEqual([]));
 });
 
 describe('racePits', () => {
   const drivers = [driver(1, 10), driver(2, 10), driver(3, 20), driver(4, 30)];
+  const stop = (driverId: number, ms: number) => ({ driverId, lap: 10, ms });
   it('gives each team the median of its clean stops, and the field median', () => {
-    const r = racePits({ drivers, pits: [pit(1, 20000), pit(2, 22000), pit(1, 90000, 2), pit(3, 24000), pit(3, null, 2)] });
-    expect(r.fieldMs).toBe(22000);
-    const t10 = r.teams.find((t) => t.constructorId === 10)!;
-    expect(t10).toMatchObject({ constructorRef: 't10', team: 'Team 10', medianMs: 21000, stops: 2 });
-    expect(r.teams.find((t) => t.constructorId === 20)).toMatchObject({ medianMs: 24000, stops: 1 });
+    const stationary = [stop(1, 2000), stop(2, 2200), stop(1, 2300), stop(3, 2400), stop(3, 2500), stop(2, 2600), stop(4, 2700), stop(1, 15000)];
+    const r = racePits({ drivers, stationary });
+    expect(r.fieldMs).toBe(2400);
+    expect(r.teams.find((t) => t.constructorId === 10)).toMatchObject({ constructorRef: 't10', team: 'Team 10', medianMs: 2250, stops: 4 });
+    expect(r.teams.find((t) => t.constructorId === 20)).toMatchObject({ medianMs: 2450, stops: 2 });
   });
   it('lists teams without clean stops with a null median', () => {
-    const r = racePits({ drivers, pits: [pit(1, 20000)] });
+    const r = racePits({ drivers, stationary: [stop(1, 2000)] });
     expect(r.teams.find((t) => t.constructorId === 30)).toMatchObject({ medianMs: null, stops: 0 });
   });
-  it('has a null field median when nobody stopped', () => {
-    expect(racePits({ drivers, pits: [] }).fieldMs).toBeNull();
+  it('has a null field median when there are no stationary times', () => {
+    expect(racePits({ drivers, stationary: [] }).fieldMs).toBeNull();
   });
 });
 

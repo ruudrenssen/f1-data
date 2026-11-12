@@ -40,6 +40,13 @@ describe('built files from the real data', () => {
     expect(abuDhabi.neutralised).toContainEqual({ from: 53, to: 56 });
   });
 
+  it('attaches stationary times from OpenF1 to 2024 Abu Dhabi', () => {
+    const ad = races.find((r) => r.race.raceId === raceId(2024, 'Abu Dhabi'))!;
+    expect(ad.stationary.length).toBeGreaterThan(15);
+    expect(ad.stationary.every((s) => ad.drivers.some((d) => d.driverId === s.driverId))).toBe(true);
+    expect(abuDhabi.stationary).toEqual([]);
+  });
+
   it('marks drivers without laps', () => {
     expect(races.some((r) => r.drivers.some((d) => !d.hasLaps))).toBe(true);
   });
@@ -56,13 +63,16 @@ describe('built files from the real data', () => {
     const seasons = buildSeasonFiles(races);
     const s2021 = seasons.find((s) => s.year === 2021)!;
     expect(s2021.races.find((r) => r.raceId === abuDhabi.race.raceId)!.teams.length).toBe(10);
-    const pits = s2021.races.find((r) => r.raceId === abuDhabi.race.raceId)!.pits;
-    expect(pits.teams.length).toBe(10);
-    expect(pits.fieldMs).toBeGreaterThan(15000);
-    expect(pits.fieldMs).toBeLessThan(40000);
+    expect(s2021.races.find((r) => r.raceId === abuDhabi.race.raceId)!.pits.fieldMs).toBeNull();
+    const ad2024 = seasons.find((s) => s.year === 2024)!.races.find((r) => r.raceId === raceId(2024, 'Abu Dhabi'))!.pits;
+    expect(ad2024.teams.length).toBe(10);
+    expect(ad2024.fieldMs).toBeGreaterThan(1500);
+    expect(ad2024.fieldMs).toBeLessThan(5000);
     const index = buildIndex(races);
-    expect(index.seasons.find((s) => s.year === 2021)!.hasPits).toBe(true);
-    expect(index.seasons.find((s) => s.year === 1990)?.hasPits ?? false).toBe(false);
+    const ids2024 = index.seasons.find((s) => s.year === 2024)!.stationaryRaceIds;
+    expect(ids2024[0]).toBe(raceId(2024, 'United States'));
+    expect(ids2024.at(-1)).toBe(raceId(2024, 'Abu Dhabi'));
+    expect(index.seasons.find((s) => s.year === 2021)!.stationaryRaceIds).toEqual([]);
     const years = index.seasons.map((s) => s.year);
     expect(years).toEqual([...years].sort((a, b) => a - b));
     const rounds = index.seasons[0].races.map((r) => r.round);

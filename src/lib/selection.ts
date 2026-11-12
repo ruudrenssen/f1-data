@@ -37,10 +37,10 @@ export function carryDrivers(prevIds: number[], race: Pick<RaceFile, 'drivers'>)
 
 export type PitSelection = { season: number; race: number | 'season' };
 
-/** Season (only years with pit data) + one race or the whole season, which is also the fallback. */
+/** Season + one race or the whole season (the fallback); only races with stationary times count. */
 export function parsePitSelection(params: URLSearchParams, index: IndexFile): PitSelection {
-  const seasons = index.seasons.filter((s) => s.hasPits);
+  const seasons = index.seasons.filter((s) => s.stationaryRaceIds.length > 0);
   const season = seasons.find((s) => s.year === int(params.get('season'))) ?? seasons.at(-1)!;
   const race = int(params.get('race'));
-  return { season: season.year, race: race != null && season.races.some((r) => r.raceId === race) ? race : 'season' };
+  return { season: season.year, race: race != null && season.stationaryRaceIds.includes(race) ? race : 'season' };
 }

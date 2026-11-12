@@ -1,37 +1,36 @@
-import { median } from './stats';
-import type { PitStop, RacePits, RaceFile } from './types';
-
-/** Stops outside these multiples of the race median (red flags, penalties, repairs) are dropped. */
-export const PIT_LOW = 0.8;
-export const PIT_HIGH = 1.3;
-/** Stops longer than this were held in the pit lane (red flag) and are dropped before the median is taken. */
-export const PIT_MAX_MS = 60_000;
+import { median, quantile } from './stats';
+import type { RacePits, RaceFile } from './types';
 
 export type PitRow = { constructorId: number; constructorRef: string; team: string; ms: number; stops: number };
 export type PitRows = { rows: PitRow[]; missing: string[] };
 
-const within = (m: number | null) => (x: number) => m != null && x <= PIT_MAX_MS && x >= PIT_LOW * m && x <= PIT_HIGH * m;
-const plausible = (ms: number[]) => median(ms.filter((x) => x <= PIT_MAX_MS));
-
-export function cleanStops(ms: number[]): number[] {
-  return ms.filter(within(plausible(ms)));
+/** Box plot rule: stops above Q3 + 1.5 × IQR of the race (penalties served, wheel problems, red flags) are outliers. */
+function fence(ms: number[]): number | null {
+  const q1 = quantile(ms, 0.25);
+  const q3 = quantile(ms, 0.75);
+  return q1 == null || q3 == null ? null : q3 + 1.5 * (q3 - q1);
 }
 
-/** Per team: median of its clean pit lane times in one race, plus the field median. */
-export function racePits(race: Pick<RaceFile, 'drivers' | 'pits'>): RacePits {
-  const durations = (ps: PitStop[]) => ps.map((p) => p.durationMs).filter((x): x is number => x != null);
-  const ok = within(plausible(durations(race.pits)));
+export function cleanStops(ms: number[]): number[] {
+  const valid = ms.filter((x) => x > 0);
+  const f = fence(valid);
+  return f == null ? [] : valid.filter((x) => x <= f);
+}
+
+/** Per team: median of its clean stationary times in one race, plus the field median. */
+export function racePits(race: Pick<RaceFile, 'drivers' | 'stationary'>): RacePits {
+  const f = fence(race.stationary.map((s) => s.ms).filter((x) => x > 0));
   const byDriver = new Map(race.drivers.map((d) => [d.driverId, d]));
   const teams = new Map<number, { constructorRef: string; team: string; ms: number[] }>();
   for (const d of race.drivers) {
     if (!teams.has(d.constructorId)) teams.set(d.constructorId, { constructorRef: d.constructorRef, team: d.team, ms: [] });
   }
   const field: number[] = [];
-  for (const p of race.pits) {
-    const d = byDriver.get(p.driverId);
-    if (!d || p.durationMs == null || !ok(p.durationMs)) continue;
-    teams.get(d.constructorId)!.ms.push(p.durationMs);
-    field.push(p.durationMs);
+  for (const s of race.stationary) {
+    const d = byDriver.get(s.driverId);
+    if (!d || f == null || s.ms <= 0 || s.ms > f) continue;
+    teams.get(d.constructorId)!.ms.push(s.ms);
+    field.push(s.ms);
   }
   return {
     fieldMs: median(field),
