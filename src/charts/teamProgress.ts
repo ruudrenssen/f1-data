@@ -1,6 +1,5 @@
 import * as d3 from 'd3';
 import type { ProgressRow } from '../lib/progress';
-import { teamColor } from '../lib/teamColors';
 
 const margin = { top: 12, right: 24, bottom: 36, left: 140 };
 const ROW = 32;
@@ -11,7 +10,8 @@ export function formatGain(ms: number): string {
   return r === 0 ? '0 ms' : `${r > 0 ? '+' : '−'}${Math.abs(r)} ms`;
 }
 
-export function renderTeamProgress(el: HTMLElement, rows: ProgressRow[]): void {
+/** `colors` maps constructorRef → colour (see assignTeamColors). */
+export function renderTeamProgress(el: HTMLElement, rows: ProgressRow[], colors: Map<string, string>): void {
   el.replaceChildren();
   const width = Math.max(320, el.clientWidth);
   const innerW = width - margin.left - margin.right;
@@ -45,7 +45,7 @@ export function renderTeamProgress(el: HTMLElement, rows: ProgressRow[]): void {
     const x0 = Math.min(x(0), x(r.gainMs));
     const w = Math.max(1, Math.abs(x(r.gainMs) - x(0)));
     g.append('rect').attr('class', 'team-bar').attr('x', x0).attr('y', cy).attr('width', w).attr('height', bh)
-      .attr('rx', 3).attr('fill', teamColor(r.constructorRef))
+      .attr('rx', 3).attr('fill', colors.get(r.constructorRef) ?? 'var(--muted)')
       .on('mousemove', (e) => {
         const [px, py] = d3.pointer(e, el);
         tooltip.html(`<b>${r.team}</b><br>${formatGain(r.gainMs!)} per 90 s lap vs the field`).style('opacity', 1)

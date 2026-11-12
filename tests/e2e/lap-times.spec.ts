@@ -32,3 +32,14 @@ test('keeps the selection in the URL', async ({ page }) => {
   await expect(page).toHaveURL(/drivers=VER%2CHAM|drivers=VER,HAM/);
   await expect(page.locator('path.driver-line')).toHaveCount(2);
 });
+
+test('switching race never swaps in a different driver with the same code', async ({ page }) => {
+  // 1984: "FAB" is Teo Fabi in France (440) but Corrado Fabi in Monaco (441).
+  await page.goto('/lap-times?season=1984&race=440&drivers=FAB');
+  await expect(page.locator('.chip[aria-pressed="true"]')).toHaveAttribute('title', /Teo Fabi/);
+  await page.locator('#race').selectOption('441');
+  await expect(page.locator('path.driver-line').first()).toBeVisible();
+  for (const title of await page.locator('.chip[aria-pressed="true"]').evaluateAll((els) => els.map((e) => e.getAttribute('title')))) {
+    expect(title).not.toMatch(/Corrado Fabi/);
+  }
+});

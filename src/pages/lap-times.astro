@@ -15,9 +15,9 @@ import '../styles/chart.css';
 
 <script>
   import { fetchIndex, fetchRace } from '../lib/data';
-  import { parseLapSelection, pickDrivers } from '../lib/selection';
+  import { carryDrivers, parseLapSelection, pickDrivers } from '../lib/selection';
   import { renderLapTimes } from '../charts/lapTimes';
-  import { teamColor } from '../lib/teamColors';
+  import { assignTeamColors } from '../lib/teamColors';
   import type { IndexFile, RaceFile } from '../lib/types';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -44,6 +44,7 @@ import '../styles/chart.css';
   }
 
   function drawChips() {
+    const colors = assignTeamColors(race!.drivers.map((d) => d.constructorRef));
     chips.replaceChildren(...race!.drivers.map((d) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -54,7 +55,7 @@ import '../styles/chart.css';
       const sw = document.createElement('span');
       sw.className = 'swatch';
       sw.setAttribute('aria-hidden', 'true');
-      sw.style.background = teamColor(d.constructorRef);
+      sw.style.background = colors.get(d.constructorRef)!;
       b.append(sw, d.code);
       b.addEventListener('click', () => {
         selected = selected.includes(d.driverId) ? selected.filter((id) => id !== d.driverId) : [...selected, d.driverId];
@@ -70,7 +71,8 @@ import '../styles/chart.css';
     renderLapTimes(chart, race, selected);
   }
 
-  async function loadRace(raceId: number, codes: string[]) {
+  /** `keep` is either codes from the URL (first load) or driver ids carried over from the previous race. */
+  async function loadRace(raceId: number, keep: { codes: string[] } | { ids: number[] }) {
     try {
       race = await fetchRace(raceId);
     } catch {
@@ -78,7 +80,7 @@ import '../styles/chart.css';
       chips.replaceChildren();
       return fail("Couldn't load data for this race.");
     }
-    selected = pickDrivers(codes, race);
+    selected = 'codes' in keep ? pickDrivers(keep.codes, race) : carryDrivers(keep.ids, race);
     drawChips(); draw(); updateUrl();
   }
 
@@ -88,16 +90,16 @@ import '../styles/chart.css';
     const { season, raceId } = parseLapSelection(params, index);
     seasonSel.replaceChildren(...[...index.seasons].reverse().map((s) => new Option(String(s.year), String(s.year), false, s.year === season)));
     fillRaces(season, raceId);
-    await loadRace(raceId, (params.get('drivers') ?? '').split(',').filter(Boolean));
+    await loadRace(raceId, { codes: (params.get('drivers') ?? '').split(',').filter(Boolean) });
 
     seasonSel.addEventListener('change', () => {
       const s = index.seasons.find((s) => s.year === Number(seasonSel.value))!;
       const last = s.races.at(-1)!.raceId;
       fillRaces(s.year, last);
-      loadRace(last, race ? selected.map((id) => race!.drivers.find((d) => d.driverId === id)!.code) : []);
+      loadRace(last, { ids: selected });
     });
     raceSel.addEventListener('change', () => {
-      loadRace(Number(raceSel.value), race ? selected.map((id) => race!.drivers.find((d) => d.driverId === id)!.code) : []);
+      loadRace(Number(raceSel.value), { ids: selected });
     });
     let t: number | undefined;
     addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(draw, 150); });

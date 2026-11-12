@@ -28,3 +28,9 @@ export function parseProgressSelection(params: URLSearchParams, index: IndexFile
   if (from != null && to != null && ids.includes(from) && ids.includes(to)) return { season: season.year, from, to };
   return { season: season.year, from: ids.at(-2) ?? ids.at(-1)!, to: ids.at(-1)! };
 }
+
+/** Keeps the selection when switching races: matched by driverId, since derived codes differ per race. */
+export function carryDrivers(prevIds: number[], race: Pick<RaceFile, 'drivers'>): number[] {
+  const ids = prevIds.filter((id) => race.drivers.some((d) => d.driverId === id && d.hasLaps));
+  return ids.length ? ids : pickDrivers([], race);
+}

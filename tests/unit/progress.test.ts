@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { progressRows, REFERENCE_LAP_MS } from '../../src/lib/progress';
-import { teamColor, FALLBACK_PALETTE } from '../../src/lib/teamColors';
+import { assignTeamColors, teamColor, FALLBACK_PALETTE } from '../../src/lib/teamColors';
 import type { TeamRatio } from '../../src/lib/types';
 
 const t = (constructorId: number, ratio: number | null): TeamRatio => ({ constructorId, constructorRef: `t${constructorId}`, team: `Team ${constructorId}`, ratio });
@@ -31,5 +31,19 @@ describe('teamColor', () => {
   it('gives unknown teams a stable fallback colour', () => {
     expect(FALLBACK_PALETTE).toContain(teamColor('brawn'));
     expect(teamColor('brawn')).toBe(teamColor('brawn'));
+  });
+});
+
+describe('assignTeamColors', () => {
+  it('gives unmapped teams in the same set different colours', () => {
+    const c = assignTeamColors(['force_india', 'toro_rosso', 'sauber']);
+    expect(new Set([c.get('force_india'), c.get('toro_rosso'), c.get('sauber')]).size).toBe(3);
+  });
+  it('keeps mapped team colours', () => {
+    expect(assignTeamColors(['mclaren', 'brawn']).get('mclaren')).toBe(teamColor('mclaren'));
+  });
+  it('does not reuse a mapped colour for an unmapped team', () => {
+    const c = assignTeamColors(['mclaren', 'brawn']);
+    expect(c.get('brawn')).not.toBe(c.get('mclaren'));
   });
 });

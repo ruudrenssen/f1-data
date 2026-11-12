@@ -20,12 +20,29 @@ const COLORS: Record<string, string> = {
   cadillac: '#C8A45A',
 };
 
-/** Neutral fallback colours for historic teams. */
-export const FALLBACK_PALETTE = ['#8E8E99', '#A07855', '#6E8B74', '#8A7AA8', '#B08A3E', '#5F8FA3', '#A3667A', '#7D8F4E'];
+/** Muted fallback colours for historic teams, handed out in order within a race or season. */
+export const FALLBACK_PALETTE = [
+  '#8E8E99', '#A07855', '#6E8B74', '#8A7AA8', '#B08A3E', '#5F8FA3',
+  '#A3667A', '#7D8F4E', '#4F6D8F', '#C27C5A', '#5E9C8F', '#9C6BB0',
+];
 
 export function teamColor(constructorRef: string): string {
   if (COLORS[constructorRef]) return COLORS[constructorRef];
   let h = 0;
   for (const ch of constructorRef) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return FALLBACK_PALETTE[h % FALLBACK_PALETTE.length];
+}
+
+/**
+ * Colours for a set of teams shown together (one race or one season): mapped teams keep their colour,
+ * unmapped teams get distinct fallback colours in order of their ref, skipping any colour already used.
+ */
+export function assignTeamColors(constructorRefs: string[]): Map<string, string> {
+  const refs = [...new Set(constructorRefs)];
+  const out = new Map<string, string>();
+  for (const r of refs) if (COLORS[r]) out.set(r, COLORS[r]);
+  const used = new Set(out.values());
+  const free = FALLBACK_PALETTE.filter((c) => !used.has(c));
+  refs.filter((r) => !COLORS[r]).sort().forEach((r, i) => out.set(r, free.length ? free[i % free.length] : teamColor(r)));
+  return out;
 }

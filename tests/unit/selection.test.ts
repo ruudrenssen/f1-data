@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseLapSelection, parseProgressSelection, pickDrivers } from '../../src/lib/selection';
+import { carryDrivers, parseLapSelection, parseProgressSelection, pickDrivers } from '../../src/lib/selection';
 import type { Driver, IndexFile, RaceFile } from '../../src/lib/types';
 
 const meta = (raceId: number, year: number, round: number) => ({ raceId, year, round, name: `R${raceId}`, date: '' });
@@ -47,5 +47,16 @@ describe('parseProgressSelection', () => {
   });
   it('falls back to the latest season', () => {
     expect(parseProgressSelection(new URLSearchParams(''), index)).toEqual({ season: 2024, from: 3, to: 4 });
+  });
+});
+
+describe('carryDrivers', () => {
+  const next = { drivers: [d(10, 'FAB'), d(11, 'ALO'), d(12, 'NOL', false)] } as RaceFile;
+  it('carries drivers by id, not by code', () => {
+    // driver 5 was "FAB" in the previous race; driver 10 is a different FAB here.
+    expect(carryDrivers([5, 11], next)).toEqual([11]);
+  });
+  it('drops drivers without laps and falls back to defaults when none remain', () => {
+    expect(carryDrivers([12], next)).toEqual([10, 11]);
   });
 });

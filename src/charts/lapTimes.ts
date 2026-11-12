@@ -1,6 +1,6 @@
 import * as d3 from 'd3';
 import type { Driver, RaceFile } from '../lib/types';
-import { teamColor } from '../lib/teamColors';
+import { assignTeamColors } from '../lib/teamColors';
 import { median } from '../lib/stats';
 import { lapTime } from '../lib/format';
 
@@ -20,6 +20,7 @@ export function renderLapTimes(el: HTMLElement, race: RaceFile, driverIds: numbe
 
   const selected = driverIds.map((id) => race.drivers.find((d) => d.driverId === id)!).filter(Boolean);
   const dashed = secondDrivers(race.drivers);
+  const colors = assignTeamColors(race.drivers.map((d) => d.constructorRef));
   const allMs = Object.values(race.laps).flat().map((l) => l.ms);
   const cap = Y_CAP * (median(allMs) ?? 0);
   const selMs = selected.flatMap((d) => race.laps[d.driverId] ?? []).map((l) => l.ms);
@@ -63,7 +64,7 @@ export function renderLapTimes(el: HTMLElement, race: RaceFile, driverIds: numbe
   const layer = g.append('g');
   for (const d of selected) {
     const laps = race.laps[d.driverId] ?? [];
-    const color = teamColor(d.constructorRef);
+    const color = colors.get(d.constructorRef)!;
     layer.append('path').attr('class', 'driver-line').datum(laps).attr('d', line)
       .attr('fill', 'none').attr('stroke', color).attr('stroke-width', 2)
       .attr('stroke-dasharray', dashed.has(d.driverId) ? '6 4' : null);

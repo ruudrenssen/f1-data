@@ -24,6 +24,7 @@ import '../styles/chart.css';
   import { parseProgressSelection } from '../lib/selection';
   import { progressRows } from '../lib/progress';
   import { renderTeamProgress } from '../charts/teamProgress';
+  import { assignTeamColors } from '../lib/teamColors';
   import type { IndexFile, SeasonFile } from '../lib/types';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -51,7 +52,9 @@ import '../styles/chart.css';
     const to = season.races.find((r) => r.raceId === Number(toSel.value));
     if (!from || !to) return fail("Couldn't load data for this season.");
     const { rows, missing } = progressRows(from.teams, to.teams);
-    renderTeamProgress(chart, rows);
+    // One colour assignment per season, so a team keeps its colour whichever races are compared.
+    const colors = assignTeamColors(season.races.flatMap((r) => r.teams.map((t) => t.constructorRef)));
+    renderTeamProgress(chart, rows, colors);
     missingEl.hidden = missing.length === 0;
     missingEl.textContent = `Not in both races: ${missing.join(', ')}`;
     history.replaceState(null, '', `?${new URLSearchParams({ season: seasonSel.value, from: fromSel.value, to: toSel.value })}`);
