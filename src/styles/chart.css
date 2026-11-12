@@ -27,3 +27,5 @@
 .chart .pit-column { cursor: default; }
 .chip.ref { border-width: 2px; border-color: var(--fg); }
 .chip[aria-disabled="true"] { cursor: default; }
+.gap-control { display: flex; align-items: center; gap: 0.5rem; }
+.gap-control label.check { flex-direction: row; white-space: nowrap; align-items: center; font-size: 0.9rem; color: var(--fg); }

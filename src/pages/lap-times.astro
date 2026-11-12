@@ -7,15 +7,19 @@ import '../styles/chart.css';
   <div class="controls">
     <label>Season <select id="season"></select></label>
     <label>Race <select id="race"></select></label>
+    <div class="gap-control">
+      <label class="check"><input type="checkbox" id="gap" checked> Show as gap to</label>
+      <select id="ref" aria-label="Reference driver"></select>
+    </div>
   </div>
   <div class="chips" id="drivers" aria-label="Drivers"></div>
   <div class="chart" id="chart"></div>
-  <p class="muted">Shaded bands are laps run under the safety car, VSC or a red flag, detected from the field's lap times. Laps slower than the top of the chart are marked ▲. Dashed lines are the second driver of a team.</p>
+  <p class="muted">With “Show as gap to” on, each line is the driver's total race time minus the reference driver's: below the reference driver's line means behind. Shaded bands are laps run under the safety car, VSC or a red flag, detected from the field's lap times. Laps slower than the top of the chart are marked ▲. Dashed lines are the second driver of a team.</p>
 </Base>
 
 <script>
   import { fetchIndex, fetchRace } from '../lib/data';
-  import { carryDrivers, parseLapSelection, pickDrivers } from '../lib/selection';
+  import { carryDrivers, carryReference, parseGap, parseLapSelection, pickDrivers, winner, withReference } from '../lib/selection';
   import { renderLapTimes } from '../charts/lapTimes';
   import { assignTeamColors } from '../lib/teamColors';
   import type { IndexFile, RaceFile } from '../lib/types';
@@ -25,16 +29,27 @@ import '../styles/chart.css';
   const raceSel = $<HTMLSelectElement>('race');
   const chips = $<HTMLDivElement>('drivers');
   const chart = $<HTMLDivElement>('chart');
+  const gapBox = $<HTMLInputElement>('gap');
+  const refSel = $<HTMLSelectElement>('ref');
 
   let index: IndexFile;
   let race: RaceFile | null = null;
   let selected: number[] = [];
+  /** Reference driver in gap mode; null = lap-time mode. */
+  let refId: number | null = null;
+  /** Last reference used, remembered while the box is unchecked. */
+  let prevRef: number | null = null;
+  const fallbackCount = () => (gapBox.checked ? 5 : 2);
+  const code = (id: number) => race!.drivers.find((d) => d.driverId === id)!.code;
 
   const fail = (msg: string) => { chart.innerHTML = `<p class="error">${msg}</p>`; };
 
   function updateUrl() {
     const p = new URLSearchParams({ season: seasonSel.value, race: raceSel.value });
-    if (race) p.set('drivers', selected.map((id) => race!.drivers.find((d) => d.driverId === id)!.code).join(','));
+    if (race) {
+      p.set('drivers', selected.map(code).join(','));
+      p.set('gap', refId != null ? code(refId) : 'off');
+    }
     history.replaceState(null, '', `?${p}`);
   }
 
@@ -50,14 +65,17 @@ import '../styles/chart.css';
       b.type = 'button';
       b.className = 'chip';
       b.disabled = !d.hasLaps;
-      b.title = d.hasLaps ? `${d.name} (${d.team})` : `${d.name}: no laps`;
+      const isRef = d.driverId === refId;
+      b.title = isRef ? `Reference driver: ${d.name} (${d.team})` : d.hasLaps ? `${d.name} (${d.team})` : `${d.name}: no laps`;
       b.setAttribute('aria-pressed', String(selected.includes(d.driverId)));
+      if (isRef) { b.classList.add('ref'); b.setAttribute('aria-disabled', 'true'); }
       const sw = document.createElement('span');
       sw.className = 'swatch';
       sw.setAttribute('aria-hidden', 'true');
       sw.style.background = colors.get(d.constructorRef)!;
       b.append(sw, d.code);
       b.addEventListener('click', () => {
+        if (isRef) return;
         selected = selected.includes(d.driverId) ? selected.filter((id) => id !== d.driverId) : [...selected, d.driverId];
         drawChips(); draw(); updateUrl();
       });
@@ -68,20 +86,42 @@ import '../styles/chart.css';
   function draw() {
     if (!race) return;
     if (!selected.length) { chart.innerHTML = '<p class="muted">Pick one or more drivers.</p>'; return; }
-    renderLapTimes(chart, race, selected);
+    renderLapTimes(chart, race, selected, refId);
+  }
+
+  function fillRefs() {
+    refSel.replaceChildren(...race!.drivers.filter((d) => d.hasLaps)
+      .map((d) => new Option(`${d.code} – ${d.name}`, String(d.driverId), false, d.driverId === refId)));
+    refSel.disabled = !gapBox.checked;
+  }
+
+  function setRef(id: number | null) {
+    refId = id;
+    if (id != null) prevRef = id;
+    selected = withReference(selected, refId);
+    fillRefs(); drawChips(); draw(); updateUrl();
   }
 
   /** `keep` is either codes from the URL (first load) or driver ids carried over from the previous race. */
-  async function loadRace(raceId: number, keep: { codes: string[] } | { ids: number[] }) {
+  async function loadRace(raceId: number, keep: { codes: string[]; gap: string | null } | { ids: number[] }) {
     try {
       race = await fetchRace(raceId);
     } catch {
       race = null;
       chips.replaceChildren();
+      refSel.replaceChildren();
       return fail("Couldn't load data for this race.");
     }
-    selected = 'codes' in keep ? pickDrivers(keep.codes, race) : carryDrivers(keep.ids, race);
-    drawChips(); draw(); updateUrl();
+    if ('codes' in keep) {
+      refId = parseGap(keep.gap, race);
+      gapBox.checked = refId != null;
+    } else {
+      refId = gapBox.checked ? carryReference(prevRef ?? winner(race), race) : null;
+    }
+    if (refId != null) prevRef = refId;
+    selected = 'codes' in keep ? pickDrivers(keep.codes, race, fallbackCount()) : carryDrivers(keep.ids, race, fallbackCount());
+    selected = withReference(selected, refId);
+    fillRefs(); drawChips(); draw(); updateUrl();
   }
 
   async function init() {
@@ -90,7 +130,7 @@ import '../styles/chart.css';
     const { season, raceId } = parseLapSelection(params, index);
     seasonSel.replaceChildren(...[...index.seasons].reverse().map((s) => new Option(String(s.year), String(s.year), false, s.year === season)));
     fillRaces(season, raceId);
-    await loadRace(raceId, { codes: (params.get('drivers') ?? '').split(',').filter(Boolean) });
+    await loadRace(raceId, { codes: (params.get('drivers') ?? '').split(',').filter(Boolean), gap: params.get('gap') });
 
     seasonSel.addEventListener('change', () => {
       const s = index.seasons.find((s) => s.year === Number(seasonSel.value))!;
@@ -98,6 +138,11 @@ import '../styles/chart.css';
       fillRaces(s.year, last);
       loadRace(last, { ids: selected });
     });
+    gapBox.addEventListener('change', () => {
+      if (!race) return;
+      setRef(gapBox.checked ? carryReference(prevRef ?? winner(race), race) : null);
+    });
+    refSel.addEventListener('change', () => setRef(Number(refSel.value)));
     raceSel.addEventListener('change', () => {
       loadRace(Number(raceSel.value), { ids: selected });
     });

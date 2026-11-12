@@ -4,7 +4,7 @@ const ABU_DHABI_2021 = 1073;
 const USA_1990 = 321;
 
 test('draws lines, pit stops and safety car bands for 2021 Abu Dhabi', async ({ page }) => {
-  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&drivers=VER,HAM`);
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&drivers=VER,HAM&gap=off`);
   await expect(page.locator('path.driver-line')).toHaveCount(2);
   expect(await page.locator('.pit-marker').count()).toBeGreaterThanOrEqual(1);
   expect(await page.locator('rect.neutralised').count()).toBeGreaterThanOrEqual(1);
@@ -21,7 +21,7 @@ test('shows the retirement reason', async ({ page }) => {
 });
 
 test('renders a pre-1994 race without pit data', async ({ page }) => {
-  await page.goto(`/lap-times?season=1990&race=${USA_1990}`);
+  await page.goto(`/lap-times?season=1990&race=${USA_1990}&gap=off`);
   await expect(page.locator('path.driver-line')).toHaveCount(2);
   await expect(page.locator('.pit-marker')).toHaveCount(0);
 });
@@ -35,11 +35,72 @@ test('keeps the selection in the URL', async ({ page }) => {
 
 test('switching race never swaps in a different driver with the same code', async ({ page }) => {
   // 1984: "FAB" is Teo Fabi in France (440) but Corrado Fabi in Monaco (441).
-  await page.goto('/lap-times?season=1984&race=440&drivers=FAB');
+  await page.goto('/lap-times?season=1984&race=440&drivers=FAB&gap=off');
   await expect(page.locator('.chip[aria-pressed="true"]')).toHaveAttribute('title', /Teo Fabi/);
   await page.locator('#race').selectOption('441');
   await expect(page.locator('path.driver-line').first()).toBeVisible();
   for (const title of await page.locator('.chip[aria-pressed="true"]').evaluateAll((els) => els.map((e) => e.getAttribute('title')))) {
     expect(title).not.toMatch(/Corrado Fabi/);
   }
+});
+
+const GAP_TICK = /^(0s|[+−]\d+s|[+−]\d+:\d{2})$/;
+const AUSTRIA_2021 = 1060;
+const BRITAIN_2021 = 1061;
+
+test('gap view is the default, referenced to the winner', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}`);
+  await expect(page.locator('#gap')).toBeChecked();
+  await expect(page.locator('#ref')).toHaveValue('830');
+  await expect(page.locator('path.driver-line')).toHaveCount(5);
+  await expect(page.locator('path.ref-line')).toHaveCount(1);
+  await expect(page.locator('.axis-title').filter({ hasText: 'Gap to' })).toHaveText('Gap to VER');
+  const ticks = await page.locator('.y-axis .tick text').allTextContents();
+  expect(ticks.length).toBeGreaterThan(2);
+  for (const t of ticks) expect(t).toMatch(GAP_TICK);
+});
+
+test('reference chip is locked', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}`);
+  const ver = page.getByRole('button', { name: 'VER' });
+  await expect(ver).toHaveAttribute('aria-disabled', 'true');
+  await ver.click({ force: true }); // Playwright treats aria-disabled as not clickable
+  await expect(ver).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('path.driver-line')).toHaveCount(5);
+});
+
+test('choosing a reference adds it and updates the URL', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&drivers=VER`);
+  await expect(page.locator('path.driver-line')).toHaveCount(1);
+  await page.locator('#ref').selectOption('1');
+  await expect(page).toHaveURL(/gap=HAM/);
+  await expect(page.locator('path.driver-line')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'HAM' })).toHaveAttribute('aria-disabled', 'true');
+  await page.getByRole('button', { name: 'VER' }).click();
+  await expect(page.locator('path.driver-line')).toHaveCount(1);
+});
+
+test('unchecking shows lap times', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&drivers=VER,HAM`);
+  await page.locator('#gap').uncheck();
+  await expect(page).toHaveURL(/gap=off/);
+  await expect(page.locator('#ref')).toBeDisabled();
+  await expect(page.locator('.y-axis .tick text').first()).toHaveText(/^\d:\d{2}\.\d{3}$/);
+  for (const t of await page.locator('.y-axis .tick text').allTextContents()) expect(t).toMatch(/^\d:\d{2}\.\d{3}$/);
+});
+
+test('switching race falls back to the winner if the reference has no laps', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${AUSTRIA_2021}`);
+  await expect(page).toHaveURL(/gap=VER/);
+  await page.locator('#race').selectOption(String(BRITAIN_2021));
+  await expect(page).toHaveURL(/gap=HAM/);
+  await expect(page.getByRole('button', { name: 'HAM' })).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('switching race keeps a reference who raced', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&gap=HAM`);
+  await expect(page).toHaveURL(/gap=HAM/);
+  await page.locator('#race').selectOption(String(AUSTRIA_2021));
+  await expect(page.locator('#ref')).toHaveValue('1');
+  await expect(page).toHaveURL(/gap=HAM/);
 });
