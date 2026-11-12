@@ -17,6 +17,6 @@ export function progressRows(from: TeamRatio[], to: TeamRatio[]): { rows: Progre
     rows.push({ constructorId: t.constructorId, team: t.team, constructorRef: t.constructorRef, gainMs });
   }
   for (const f of from) if (!toIds.has(f.constructorId)) missing.push(f.team);
-  rows.sort((a, b) => (a.gainMs == null ? 1 : b.gainMs == null ? -1 : b.gainMs - a.gainMs));
+  rows.sort((a, b) => (a.gainMs == null ? 1 : b.gainMs == null ? -1 : a.gainMs - b.gainMs));
   return { rows, missing };
 }

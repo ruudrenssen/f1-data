@@ -14,9 +14,9 @@ describe('progressRows', () => {
     const r = [t(1, 0.99), t(2, 1.01)];
     expect(progressRows(r, r).rows.map((x) => x.gainMs)).toEqual([0, 0]);
   });
-  it('sorts by gain with nulls last', () => {
+  it('sorts lowest gain first (biggest loss on top) with nulls last', () => {
     const { rows } = progressRows([t(1, 1), t(2, 1), t(3, null)], [t(1, 1.01), t(2, 0.98), t(3, 1)]);
-    expect(rows.map((r) => r.constructorId)).toEqual([2, 1, 3]);
+    expect(rows.map((r) => r.constructorId)).toEqual([1, 2, 3]);
     expect(rows[2].gainMs).toBeNull();
   });
   it('lists teams that are only in one race as missing', () => {
