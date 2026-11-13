@@ -1,4 +1,4 @@
-import type { IndexFile, RaceFile } from './types';
+import type { CircuitsFile, IndexFile, RaceFile } from './types';
 
 const int = (v: string | null) => (v != null && /^\d+$/.test(v) ? Number(v) : null);
 
@@ -64,4 +64,21 @@ export function carryReference(prevRef: number, race: Pick<RaceFile, 'drivers'>)
 /** The reference driver is always part of the selection. */
 export function withReference(ids: number[], refId: number | null): number[] {
   return refId == null || ids.includes(refId) ? ids : [...ids, refId];
+}
+
+export type CircuitSelection = { view: 'network' | 'grid'; period: string; circuit: string | null };
+
+/** Invalid view/period fall back to network / first period; a circuit not in the period is dropped. */
+export function parseCircuitSelection(params: URLSearchParams, file: CircuitsFile): CircuitSelection {
+  const view = params.get('view') === 'grid' ? 'grid' : 'network';
+  const p = file.periods.find((x) => x.id === params.get('period')) ?? file.periods[0];
+  const ref = params.get('circuit');
+  const circuit = ref && p.circuits.some((c) => c.ref === ref) ? ref : null;
+  return { view, period: p.id, circuit };
+}
+
+export function circuitParams(sel: CircuitSelection): URLSearchParams {
+  const p = new URLSearchParams({ view: sel.view, period: sel.period });
+  if (sel.circuit) p.set('circuit', sel.circuit);
+  return p;
 }

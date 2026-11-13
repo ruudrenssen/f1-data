@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { carryDrivers, carryReference, parseGap, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference } from '../../src/lib/selection';
-import type { Driver, IndexFile, RaceFile } from '../../src/lib/types';
+import { carryDrivers, circuitParams, parseCircuitSelection, carryReference, parseGap, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference } from '../../src/lib/selection';
+import type { CircuitsFile, Driver, IndexFile, RaceFile } from '../../src/lib/types';
 
 const meta = (raceId: number, year: number, round: number) => ({ raceId, year, round, name: `R${raceId}`, date: '' });
 const index: IndexFile = {
@@ -103,5 +103,24 @@ describe('gap reference', () => {
   });
   it('pickDrivers takes a fallback count', () => {
     expect(pickDrivers([], race, 5)).toEqual([1, 3, 4]);
+  });
+});
+
+describe('parseCircuitSelection', () => {
+  const info = (ref: string, circuitId: number) => ({ circuitId, ref, name: ref, races: 5 });
+  const period = (id: string, refs: string[]) => ({
+    id, label: id, from: 2014, to: 2025, circuits: refs.map((r, i) => info(r, i + 1)), order: refs.map((_, i) => i),
+    r: refs.map(() => refs.map(() => null)), n: refs.map(() => refs.map(() => 0)),
+  });
+  const file: CircuitsFile = { periods: [period('2014', ['monza', 'vegas']), period('2014-2021', ['monza']), period('2022', ['monza'])] };
+  const parse = (q: string) => parseCircuitSelection(new URLSearchParams(q), file);
+
+  it('defaults to network, first period, no circuit', () => expect(parse('')).toEqual({ view: 'network', period: '2014', circuit: null }));
+  it('reads valid values', () => expect(parse('view=grid&period=2022&circuit=monza')).toEqual({ view: 'grid', period: '2022', circuit: 'monza' }));
+  it('falls back on invalid view and period', () => expect(parse('view=map&period=1999')).toMatchObject({ view: 'network', period: '2014' }));
+  it('drops a circuit that is not in the period', () => expect(parse('period=2014-2021&circuit=vegas').circuit).toBeNull());
+  it('writes params without an empty circuit', () => {
+    expect(circuitParams({ view: 'grid', period: '2022', circuit: null }).toString()).toBe('view=grid&period=2022');
+    expect(circuitParams({ view: 'network', period: '2014', circuit: 'monza' }).toString()).toBe('view=network&period=2014&circuit=monza');
   });
 });

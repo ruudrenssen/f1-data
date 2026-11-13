@@ -4,10 +4,10 @@ import { teamRatios } from './pace';
 import { racePits } from './pitStops';
 import type { Driver, IndexFile, Lap, PitStop, RaceFile, Retirement, SeasonFile } from './types';
 
-export type Tables = Record<'races' | 'results' | 'lap_times' | 'pit_stops' | 'stationary_stops' | 'drivers' | 'constructors' | 'status', Row[]>;
+export type Tables = Record<'races' | 'results' | 'lap_times' | 'pit_stops' | 'stationary_stops' | 'drivers' | 'constructors' | 'status' | 'qualifying' | 'circuits', Row[]>;
 
 export function loadTables(dir = 'csv'): Tables {
-  const names = ['races', 'results', 'lap_times', 'pit_stops', 'stationary_stops', 'drivers', 'constructors', 'status'] as const;
+  const names = ['races', 'results', 'lap_times', 'pit_stops', 'stationary_stops', 'drivers', 'constructors', 'status', 'qualifying', 'circuits'] as const;
   return Object.fromEntries(names.map((n) => [n, loadTable(n, dir)])) as Tables;
 }
 
