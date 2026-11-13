@@ -1,5 +1,5 @@
 .chart { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem; min-height: 320px; }
-.chart svg { display: block; max-width: 100%; height: auto; font-size: 12px; }
+.chart svg { display: block; max-width: 100%; height: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
 .chart .tick text, .chart .axis-title { fill: var(--muted); }
 .chart .tick line { stroke: var(--line); }
 .chart .x-axis .domain { stroke: var(--muted); }
@@ -38,8 +38,8 @@
 .chart .circuit.selected .circuit-label { font-weight: 700; }
 .chart .circuit.dimmed, .chart .circuit-link.dimmed { opacity: 0.2; }
 .chart .circuit-link.selected { stroke-opacity: 0.9; }
-.partners h2 { font-size: 1.05rem; margin: 0.25rem 0 0.5rem; }
-.partners h3 { font-size: 0.8rem; font-weight: 600; color: var(--muted); margin: 0.75rem 0 0.3rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.partners h2 { font-size: 1.1rem; margin: 0.25rem 0 0.5rem; }
+.partners h3 { font-size: 0.8rem; font-weight: 600; color: var(--muted); margin: 0.75rem 0 0.3rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .partners ol { list-style: none; margin: 0; padding: 0; }
 .partners li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.2rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
 .partners .r { font-variant-numeric: tabular-nums; color: var(--muted); }

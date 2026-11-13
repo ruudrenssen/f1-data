@@ -13,6 +13,10 @@ import Base from '../layouts/Base.astro';
 </Base>
 <style>
   .cards { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-  .cards li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
-  .cards a { font-weight: 600; color: var(--fg); }
+  .cards li { position: relative; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 1rem; transition: border-color 0.15s; }
+  .cards li:hover, .cards li:focus-within { border-left-color: var(--accent); }
+  .cards a { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--fg); text-decoration: none; }
+  /* The whole card is the link's hit area. */
+  .cards a::after { content: ''; position: absolute; inset: 0; }
+  .cards p { margin: 0.5rem 0 0; }
 </style>
