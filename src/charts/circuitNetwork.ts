@@ -1,5 +1,5 @@
 import * as d3 from 'd3';
-import { LINK_R, MIN_SHARED, SOLID_N } from '../lib/circuitSimilarity';
+import { LINK_R, MIN_SHARED, SOLID_N } from '../lib/circuitConstants';
 import type { PeriodData } from '../lib/types';
 
 type Node = d3.SimulationNodeDatum & { i: number; ref: string; name: string };
