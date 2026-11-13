@@ -1,0 +1,100 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/chart.css';
+---
+<Base title="Circuit similarity">
+  <h1>Circuit similarity</h1>
+  <div class="controls">
+    <div class="toggle" role="group" aria-label="View">
+      <button type="button" id="view-network" aria-pressed="true">Network</button>
+      <button type="button" id="view-grid" aria-pressed="false">Grid</button>
+    </div>
+    <label>Period <select id="period"></select></label>
+  </div>
+  <p class="subtitle">Circuits are linked when teams tend to be strong or weak at both in the same season.</p>
+  <div class="circuit-layout">
+    <div class="chart" id="chart"></div>
+    <aside id="partners" class="partners"></aside>
+  </div>
+  <p class="muted" id="legend"></p>
+  <p class="muted">For every race we compare each team's race pace (median of clean laps) and best qualifying lap with the field, then with the team's own average over that season. Two circuits are alike when the same teams over- or under-perform at both, measured as a correlation (r) over all shared team-seasons. Pairs with fewer than 15 shared team-seasons are left out. 2026 runs under new rules and is not included yet.</p>
+</Base>
+
+<style>
+  .subtitle { margin: 0 0 0.75rem; color: var(--muted); }
+  .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .toggle button { font: inherit; font-size: 0.9rem; padding: 0.35rem 0.8rem; border: 0; background: var(--card); color: var(--fg); cursor: pointer; }
+  .toggle button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .circuit-layout { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 1rem; align-items: start; }
+  @media (max-width: 760px) { .circuit-layout { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<script>
+  import { fetchCircuits } from '../lib/data';
+  import { circuitParams, parseCircuitSelection, type CircuitSelection } from '../lib/selection';
+  import { rankPartners, type Partner } from '../lib/circuitPartners';
+  import { renderCircuitNetwork } from '../charts/circuitNetwork';
+  import type { CircuitsFile, PeriodData } from '../lib/types';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const chart = $<HTMLDivElement>('chart');
+  const partners = $<HTMLElement>('partners');
+  const periodSel = $<HTMLSelectElement>('period');
+  const legend = $<HTMLParagraphElement>('legend');
+  const buttons = { network: $<HTMLButtonElement>('view-network'), grid: $<HTMLButtonElement>('view-grid') };
+
+  let file: CircuitsFile;
+  let sel: CircuitSelection;
+
+  const period = (): PeriodData => file.periods.find((p) => p.id === sel.period)!;
+
+  function list(title: string, items: Partner[], p: PeriodData): string {
+    if (!items.length) return '';
+    const li = items.map((x) => `<li><span>${p.circuits[x.index].name}</span><span class="r">${x.r > 0 ? '+' : '−'}${Math.abs(x.r).toFixed(2)}</span></li>`).join('');
+    return `<h3>${title}</h3><ol>${li}</ol>`;
+  }
+
+  function drawPartners(p: PeriodData, index: number | null) {
+    if (index === null) { partners.innerHTML = '<p class="muted">Click a circuit to see its closest and most opposite circuits.</p>'; return; }
+    const { similar, opposite } = rankPartners(p, index);
+    partners.innerHTML = `<h2>${p.circuits[index].name}</h2>` + (similar.length || opposite.length
+      ? list('Most alike', similar, p) + list('Most opposite', opposite, p)
+      : '<p class="muted">Not enough shared seasons to compare.</p>');
+  }
+
+  function select(index: number | null) {
+    sel = { ...sel, circuit: index === null ? null : period().circuits[index].ref };
+    draw();
+  }
+
+  function draw() {
+    const p = period();
+    const index = sel.circuit === null ? null : p.circuits.findIndex((c) => c.ref === sel.circuit);
+    for (const [v, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', String(v === sel.view));
+    chart.classList.toggle('grid-view', sel.view === 'grid');
+    renderCircuitNetwork(chart, p, index, select);
+    legend.textContent = 'Thicker line = more alike. Dashed = based on few shared seasons.';
+    drawPartners(p, index);
+    history.replaceState(null, '', `?${circuitParams(sel)}`);
+  }
+
+  /** Re-validate the selection after a view or period change (drops a circuit missing from the period). */
+  function update(change: Partial<CircuitSelection>) {
+    sel = parseCircuitSelection(circuitParams({ ...sel, ...change }), file);
+    draw();
+  }
+
+  async function init() {
+    try { file = await fetchCircuits(); } catch { chart.innerHTML = `<p class="error">Couldn't load the circuit data.</p>`; return; }
+    sel = parseCircuitSelection(new URLSearchParams(location.search), file);
+    periodSel.replaceChildren(...file.periods.map((p) => new Option(p.label, p.id, false, p.id === sel.period)));
+    periodSel.addEventListener('change', () => update({ period: periodSel.value }));
+    buttons.network.addEventListener('click', () => update({ view: 'network' }));
+    buttons.grid.addEventListener('click', () => update({ view: 'grid' }));
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && sel.circuit) select(null); });
+    let t: number | undefined;
+    addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(draw, 150); });
+    draw();
+  }
+  init();
+</script>
