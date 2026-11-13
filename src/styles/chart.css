@@ -15,11 +15,11 @@
 .chart .pit-marker, .chart .retire-marker, .chart .over-cap { cursor: default; }
 .tooltip { position: absolute; pointer-events: none; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.55rem; font-size: 12px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); transition: opacity 0.1s; min-width: 120px; }
 .tooltip td { padding: 0 0.4rem 0 0; font-variant-numeric: tabular-nums; }
-.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
-.chip { font: inherit; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.55rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.chip { font: inherit; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.45rem; min-height: var(--control-h); padding: 0 0.9rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
 .chip[aria-pressed="true"] { border-color: var(--fg); font-weight: 600; }
 .chip:disabled { opacity: 0.4; cursor: not-allowed; }
-.chip .swatch { width: 10px; height: 10px; border-radius: 50%; }
+.chip .swatch { width: 12px; height: 12px; border-radius: 50%; }
 .chart .team-name { fill: var(--fg); font-size: 12px; }
 .chart .no-data { fill: var(--muted); font-size: 11px; font-style: italic; }
 .chart .zero { stroke: var(--muted); }
@@ -29,8 +29,9 @@
 .chart .pit-column { cursor: default; }
 .chip.ref { border-width: 2px; border-color: var(--fg); }
 .chip[aria-disabled="true"] { cursor: default; }
-.gap-control { display: flex; align-items: center; gap: 0.5rem; }
-.gap-control label.check { flex-direction: row; white-space: nowrap; align-items: center; font-size: 0.9rem; color: var(--fg); }
+.gap-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; max-width: 100%; }
+.gap-control label.check { flex-direction: row; white-space: nowrap; align-items: center; gap: 0.5rem; min-height: var(--control-h); padding: 0 0.75rem; font-size: 0.95rem; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: var(--control-radius); cursor: pointer; }
+.gap-control label.check input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .chart .circuit-node { fill: var(--fg); stroke: var(--card); stroke-width: 2; }
 .chart .circuit-label { fill: var(--fg); font-size: 12px; }
 .chart .circuit-link { stroke: #14919b; stroke-opacity: 0.6; pointer-events: none; }
