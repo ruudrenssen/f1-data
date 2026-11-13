@@ -84,7 +84,10 @@ test('unchecking shows lap times', async ({ page }) => {
   await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&drivers=VER,HAM`);
   await page.locator('#gap').uncheck();
   await expect(page).toHaveURL(/gap=off/);
-  await expect(page.locator('#ref')).toBeDisabled();
+  await expect(page.locator('#ref')).toBeHidden();
+  await page.locator('#gap').check();
+  await expect(page.locator('#ref')).toBeVisible();
+  await page.locator('#gap').uncheck();
   await expect(page.locator('.y-axis .tick text').first()).toHaveText(/^\d:\d{2}\.\d{3}$/);
   for (const t of await page.locator('.y-axis .tick text').allTextContents()) expect(t).toMatch(/^\d:\d{2}\.\d{3}$/);
 });

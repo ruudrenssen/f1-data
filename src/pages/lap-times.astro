@@ -93,6 +93,7 @@ import '../styles/chart.css';
     refSel.replaceChildren(...race!.drivers.filter((d) => d.hasLaps)
       .map((d) => new Option(`${d.code} – ${d.name}`, String(d.driverId), false, d.driverId === refId)));
     refSel.disabled = !gapBox.checked;
+    refSel.hidden = !gapBox.checked;
   }
 
   function setRef(id: number | null) {
