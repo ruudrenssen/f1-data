@@ -34,6 +34,7 @@ import '../styles/chart.css';
   import { circuitParams, parseCircuitSelection, type CircuitSelection } from '../lib/selection';
   import { rankPartners, type Partner } from '../lib/circuitPartners';
   import { renderCircuitNetwork } from '../charts/circuitNetwork';
+  import { gridLegend, renderCircuitGrid } from '../charts/circuitGrid';
   import type { CircuitsFile, PeriodData } from '../lib/types';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -72,8 +73,13 @@ import '../styles/chart.css';
     const index = sel.circuit === null ? null : p.circuits.findIndex((c) => c.ref === sel.circuit);
     for (const [v, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', String(v === sel.view));
     chart.classList.toggle('grid-view', sel.view === 'grid');
-    renderCircuitNetwork(chart, p, index, select);
-    legend.textContent = 'Thicker line = more alike. Dashed = based on few shared seasons.';
+    if (sel.view === 'grid') {
+      renderCircuitGrid(chart, p, index, select);
+      gridLegend(legend);
+    } else {
+      renderCircuitNetwork(chart, p, index, select);
+      legend.textContent = 'Thicker line = more alike. Dashed = based on few shared seasons.';
+    }
     drawPartners(p, index);
     history.replaceState(null, '', `?${circuitParams(sel)}`);
   }

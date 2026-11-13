@@ -43,3 +43,11 @@
 .partners ol { list-style: none; margin: 0; padding: 0; }
 .partners li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.2rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
 .partners .r { font-variant-numeric: tabular-nums; color: var(--muted); }
+.chart.grid-view { overflow-x: auto; }
+.chart .grid-svg { max-width: none; }
+.chart .grid-cell { cursor: pointer; }
+.chart .grid-label { fill: var(--fg); font-size: 12px; cursor: pointer; }
+.chart .grid-label.selected { font-weight: 700; }
+.chart .grid-focus { fill: none; stroke: var(--fg); stroke-width: 1.5; pointer-events: none; }
+.grid-legend { vertical-align: middle; font-size: 12px; }
+.grid-legend text { fill: var(--muted); }

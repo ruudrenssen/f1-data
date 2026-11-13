@@ -24,3 +24,39 @@ test('lays out the same way on reload', async ({ page }) => {
   await expect(node).toBeVisible();
   expect(await pos()).toBe(first);
 });
+
+test('switches to the grid and back', async ({ page }) => {
+  await page.goto('/circuits');
+  await page.locator('#view-grid').click();
+  await expect(page).toHaveURL(/view=grid/);
+  await expect(page.locator('.grid-cell').first()).toBeVisible();
+  expect(await page.locator('.grid-cell').count()).toBeGreaterThan(100);
+  await page.locator('#view-network').click();
+  await expect(page.locator('.circuit-node').first()).toBeVisible();
+});
+
+test('selecting a grid label highlights it and fills the panel', async ({ page }) => {
+  await page.goto('/circuits?view=grid');
+  await page.locator('.grid-label[data-ref="monza"]').first().click();
+  await expect(page).toHaveURL(/circuit=monza/);
+  await expect(page.locator('#partners')).toContainText('Baku');
+  expect(await page.locator('.grid-cell.selected').count()).toBeGreaterThan(0);
+});
+
+test('keeps the circuit when switching period if it exists there', async ({ page }) => {
+  await page.goto('/circuits?view=grid&circuit=monza');
+  await page.locator('#period').selectOption('2022');
+  await expect(page).toHaveURL(/circuit=monza/);
+  await page.goto('/circuits?circuit=vegas');
+  await page.locator('#period').selectOption('2014-2021');
+  await expect(page).toHaveURL(/period=2014-2021/);
+  await expect(page).not.toHaveURL(/circuit=/);
+});
+
+test('the grid scrolls inside its box on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/circuits?view=grid');
+  await expect(page.locator('.grid-cell').first()).toBeAttached();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
