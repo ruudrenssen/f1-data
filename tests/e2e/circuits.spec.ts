@@ -60,3 +60,19 @@ test('the grid scrolls inside its box on a phone', async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('a selected circuit without drawn links dims the rest of the network', async ({ page }) => {
+  await page.goto('/circuits?circuit=monza');
+  await expect(page.locator('.circuit.selected')).toHaveCount(1);
+  await expect(page.locator('.circuit:has(.circuit-node[data-ref="baku"])')).toHaveClass(/dimmed/);
+});
+
+test('a height-only resize keeps the grid scroll position on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/circuits?view=grid');
+  await expect(page.locator('.grid-cell').first()).toBeAttached();
+  await page.locator('#chart').evaluate((el) => { el.scrollLeft = 200; });
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.waitForTimeout(400);
+  expect(await page.locator('#chart').evaluate((el) => el.scrollLeft)).toBe(200);
+});

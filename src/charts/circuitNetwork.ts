@@ -1,6 +1,5 @@
 import * as d3 from 'd3';
 import { LINK_R, MIN_SHARED, SOLID_N } from '../lib/circuitSimilarity';
-import { rankPartners } from '../lib/circuitPartners';
 import type { PeriodData } from '../lib/types';
 
 type Node = d3.SimulationNodeDatum & { i: number; ref: string; name: string };
@@ -59,11 +58,7 @@ export function renderCircuitNetwork(el: HTMLElement, p: PeriodData, selected: n
   const tooltip = d3.select(el).append('div').attr('class', 'tooltip').style('opacity', 0);
 
   const linked = (l: Link) => selected !== null && ((l.source as Node).i === selected || (l.target as Node).i === selected);
-  // Neighbours: linked circuits plus the "most alike" list, so a circuit without strong links still points somewhere.
-  const neighbours = new Set<number>(selected === null ? [] : [
-    ...links.filter(linked).flatMap((l) => [(l.source as Node).i, (l.target as Node).i]),
-    ...rankPartners(p, selected).similar.map((x) => x.index),
-  ]);
+  const neighbours = new Set<number>(selected === null ? [] : links.filter(linked).flatMap((l) => [(l.source as Node).i, (l.target as Node).i]));
   const state = (i: number) => (selected === null ? '' : i === selected ? 'selected' : neighbours.has(i) ? 'neighbour' : 'dimmed');
 
   const lg = svg.append('g');
