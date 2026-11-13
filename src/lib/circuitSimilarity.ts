@@ -1,4 +1,8 @@
 import { median } from './stats';
+import { num } from './csv';
+import { teamRatios } from './pace';
+import type { Tables } from './raceData';
+import type { CircuitInfo, CircuitsFile, PeriodData, RaceFile } from './types';
 
 /** Last season included in any period (2026 runs under new rules and is left out for now). */
 export const LAST_SEASON = 2025;
@@ -108,4 +112,93 @@ export function clusterOrder(r: (number | null)[][]): number[] {
     clusters.splice(best.a, 0, merged);
   }
   return clusters[0] ?? [];
+}
+
+export const PERIODS: { id: string; label: string; from: number; to: number }[] = [
+  { id: '2014', label: '2014–2025', from: 2014, to: LAST_SEASON },
+  { id: '2014-2021', label: 'Hybrid era, 2014–2021', from: 2014, to: 2021 },
+  { id: '2022', label: 'Ground-effect era, 2022–2025', from: 2022, to: LAST_SEASON },
+];
+const FIRST_SEASON = Math.min(...PERIODS.map((p) => p.from));
+
+/** "1:26.572" → 86572 ms; missing → null. */
+export function parseQualiTime(s: string | null): number | null {
+  const m = s?.match(/^(\d+):(\d+(?:\.\d+)?)$/);
+  return m ? Math.round((Number(m[1]) * 60 + Number(m[2])) * 1000) : null;
+}
+
+const inRange = (year: number) => year >= FIRST_SEASON && year <= LAST_SEASON;
+
+/** Per race: team's best qualifying lap / median of all teams' best laps. */
+export function qualiValues(t: Tables): TeamValue[] {
+  const races = new Map(t.races.map((r) => [r.raceId!, r]));
+  const best = new Map<string, Map<number, number>>();
+  for (const q of t.qualifying) {
+    const race = races.get(q.raceId!);
+    if (!race || !inRange(num(race.year)!)) continue;
+    const times = [q.q1, q.q2, q.q3].map(parseQualiTime).filter((x): x is number => x !== null);
+    if (!times.length) continue;
+    const team = num(q.constructorId)!;
+    if (!best.has(q.raceId!)) best.set(q.raceId!, new Map());
+    const m = best.get(q.raceId!)!;
+    m.set(team, Math.min(m.get(team) ?? Infinity, ...times));
+  }
+  const out: TeamValue[] = [];
+  for (const [raceId, teams] of best) {
+    const race = races.get(raceId)!;
+    const field = median([...teams.values()])!;
+    for (const [constructorId, ms] of teams) {
+      out.push({ circuitId: num(race.circuitId)!, year: num(race.year)!, constructorId, value: ms / field });
+    }
+  }
+  return out;
+}
+
+/** Race pace ratios from teamRatios; `circuitOf` maps raceId → circuitId. */
+export function raceValues(races: RaceFile[], circuitOf: Map<number, number>): TeamValue[] {
+  const out: TeamValue[] = [];
+  for (const r of races) {
+    if (!inRange(r.race.year)) continue;
+    const circuitId = circuitOf.get(r.race.raceId)!;
+    for (const t of teamRatios(r)) {
+      if (t.ratio !== null) out.push({ circuitId, year: r.race.year, constructorId: t.constructorId, value: t.ratio });
+    }
+  }
+  return out;
+}
+
+const SHORT_NAMES: Record<string, string> = {
+  hungaroring: 'Hungary', marina_bay: 'Singapore', yas_marina: 'Abu Dhabi', red_bull_ring: 'Red Bull Ring',
+  catalunya: 'Barcelona', bahrain: 'Bahrain', losail: 'Qatar', americas: 'Austin', rodriguez: 'Mexico City',
+  interlagos: 'Interlagos', villeneuve: 'Montreal', ricard: 'Paul Ricard', sepang: 'Sepang', vegas: 'Las Vegas',
+  monaco: 'Monaco', albert_park: 'Melbourne', jeddah: 'Jeddah', miami: 'Miami', shanghai: 'Shanghai', spa: 'Spa',
+};
+
+export function shortName(ref: string, location: string): string {
+  return SHORT_NAMES[ref] ?? location;
+}
+
+export function buildCircuitsFile(t: Tables, races: RaceFile[]): CircuitsFile {
+  const circuitOf = new Map(t.races.map((r) => [num(r.raceId)!, num(r.circuitId)!]));
+  const info = new Map(t.circuits.map((c) => [num(c.circuitId)!, c]));
+  const values = combine(seasonResiduals(raceValues(races, circuitOf)), seasonResiduals(qualiValues(t)));
+
+  const periods = PERIODS.map((p): PeriodData => {
+    const count = new Map<number, number>();
+    for (const r of races) {
+      if (r.race.year < p.from || r.race.year > p.to) continue;
+      const c = circuitOf.get(r.race.raceId)!;
+      count.set(c, (count.get(c) ?? 0) + 1);
+    }
+    const circuits: CircuitInfo[] = [...count].filter(([, n]) => n >= MIN_RACES).map(([circuitId, n]) => {
+      const c = info.get(circuitId)!;
+      return { circuitId, ref: c.circuitRef!, name: shortName(c.circuitRef!, c.location!), races: n };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    const { r, n } = similarity(values.filter((v) => v.year >= p.from && v.year <= p.to), circuits.map((c) => c.circuitId));
+    return {
+      ...p, circuits, order: clusterOrder(r), n,
+      r: r.map((row) => row.map((x) => (x === null ? null : Math.round(x * 1000) / 1000))),
+    };
+  });
+  return { periods };
 }

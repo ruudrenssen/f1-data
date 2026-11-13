@@ -11,3 +11,6 @@ export type SeasonFile = { year: number; races: { raceId: number; teams: TeamRat
 export type IndexFile = { seasons: { year: number; /** Races with OpenF1 stationary pit stop times. */ stationaryRaceIds: number[]; races: RaceMeta[] }[] };
 export type TeamPit = { constructorId: number; constructorRef: string; team: string; medianMs: number | null; stops: number };
 export type RacePits = { fieldMs: number | null; teams: TeamPit[] };
+export type CircuitInfo = { circuitId: number; ref: string; name: string; races: number };
+export type PeriodData = { id: string; label: string; from: number; to: number; circuits: CircuitInfo[]; order: number[]; r: (number | null)[][]; n: number[][] };
+export type CircuitsFile = { periods: PeriodData[] };
