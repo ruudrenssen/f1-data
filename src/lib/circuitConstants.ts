@@ -9,6 +9,6 @@ export const MIN_SHARED = 15;
 /** A circuit needs this many races with lap data in a period. */
 export const MIN_RACES = 3;
 /** Network: draw a link at or above this r. */
-export const LINK_R = 0.25;
+export const LINK_R = 0.3;
 /** Network: links with fewer shared team-seasons are drawn dashed. */
 export const SOLID_N = 60;

@@ -107,7 +107,7 @@ Nav label: "Circuit similarity". URL: `?view=network|grid&period=2014|2014-2021|
 ### Controls (top of the page)
 - View toggle: **Network** (default) | **Grid**.
 - Period picker with the three presets.
-- One-line explanation: "Circuits are linked when teams tend to be strong or weak at both in the same season."
+- One-line explanation: "Circuits are linked when teams tend to be strong or weak at both."
 
 ### Network view (default)
 - One node per circuit, labelled with its name.
