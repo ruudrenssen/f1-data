@@ -1,0 +1,134 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/chart.css';
+---
+<Base title="Race forecast">
+  <h1>Race forecast</h1>
+  <div class="controls">
+    <label>Season <select id="season"></select></label>
+    <label>GP <select id="race"></select></label>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Forecast">
+    <button type="button" role="tab" id="tab-pace" aria-controls="chart" aria-selected="true">Team pace</button>
+    <button type="button" role="tab" id="tab-order" aria-controls="chart" aria-selected="false">Finishing order</button>
+    <button type="button" role="tab" id="tab-chances" aria-controls="chart" aria-selected="false">Chances</button>
+  </div>
+  <p class="subtitle" id="basis"></p>
+  <p class="legend muted" id="legend" hidden><span class="lg-bar"></span> current form <span class="lg-nudge"></span> with circuit nudge <span class="lg-range"></span> 80% range <span class="lg-dot"></span> actual</p>
+  <div class="chart" id="chart" role="tabpanel"></div>
+  <p class="muted" id="accuracy" hidden></p>
+  <p class="muted">Team pace is the median of clean laps compared with the field, in seconds on a 90 s lap. Recent races count more. Circuit similarity moves the forecast a little (the marker); it barely improved past forecasts. Ranges and chances come from how far past forecasts were off. For past seasons the circuit similarity includes that season, so the marker looks a little better than it really was. Wet races and retirements make any single race hard to call.</p>
+</Base>
+
+<style>
+  .subtitle { margin: 0.75rem 0; color: var(--muted); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--line); margin-top: 0.75rem; }
+  .tabs button { font: inherit; font-size: 0.95rem; min-height: var(--control-h); padding: 0 1rem; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); cursor: pointer; }
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; font-size: 0.85rem; margin: 0 0 0.5rem; }
+  .legend span { display: inline-block; margin-left: 0.5rem; }
+  .lg-bar { width: 14px; height: 10px; border-radius: 2px; background: var(--muted); }
+  .lg-nudge { width: 3px; height: 14px; background: var(--fg); }
+  .lg-range { width: 18px; height: 2px; background: var(--fg); opacity: 0.45; }
+  .lg-dot { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--fg); background: var(--card); }
+  .tabs button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
+</style>
+
+<script>
+  import { fetchForecast, fetchForecastIndex } from '../lib/data';
+  import { defaultForecastRound, parseForecastRace, parseForecastSeason, parseForecastTab, type ForecastTab } from '../lib/selection';
+  import { renderForecastPace } from '../charts/forecastPace';
+  import { renderForecastOrder } from '../charts/forecastOrder';
+  import { renderForecastChances } from '../charts/forecastChances';
+  import { formatSeconds } from '../lib/format';
+  import { assignTeamColors } from '../lib/teamColors';
+  import type { ForecastFile, ForecastIndex } from '../lib/types';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const seasonSel = $<HTMLSelectElement>('season');
+  const raceSel = $<HTMLSelectElement>('race');
+  const chart = $<HTMLDivElement>('chart');
+  const basis = $<HTMLParagraphElement>('basis');
+  const legend = $<HTMLParagraphElement>('legend');
+  const accuracyEl = $<HTMLParagraphElement>('accuracy');
+  const tabs: Record<ForecastTab, HTMLButtonElement> = { pace: $('tab-pace'), order: $('tab-order'), chances: $('tab-chances') };
+  const secs = (ms: number) => formatSeconds(ms).replace(/^[+−]/, '');
+
+  let index: ForecastIndex;
+  let file: ForecastFile | null = null;
+  let tab: ForecastTab = 'pace';
+  let colors = new Map<string, string>();
+  let loading = 0;
+
+  const fail = (msg: string) => { chart.innerHTML = `<p class="error">${msg}</p>`; basis.textContent = ''; accuracyEl.hidden = true; };
+
+  function updateUrl() {
+    if (file) history.replaceState(null, '', `?${new URLSearchParams({ season: String(file.year), race: raceSel.value, tab })}`);
+  }
+
+  function drawTabs() {
+    for (const [t, b] of Object.entries(tabs)) { b.setAttribute('aria-selected', String(t === tab)); b.tabIndex = t === tab ? 0 : -1; }
+  }
+
+  function draw() {
+    if (!file) return;
+    const round = file.rounds.find((r) => r.raceId === Number(raceSel.value));
+    if (!round) return fail("Couldn't load data for this GP.");
+    legend.hidden = !(tab === 'pace' && round.teams.length);
+    if (!round.teams.length) {
+      basis.textContent = '';
+      chart.innerHTML = '<p class="muted">Not enough races yet this season.</p>';
+    } else {
+      basis.textContent = `Based on ${round.basedOn} races of ${file.year}, recent races count more.`
+        + (round.similar.length ? ` Tracks most like ${round.circuit}: ${round.similar.map((s) => s.name).join(', ')}.` : '');
+      if (tab === 'pace') renderForecastPace(chart, round, colors);
+      else if (tab === 'order') renderForecastOrder(chart, round, colors);
+      else renderForecastChances(chart, round, colors);
+    }
+    const a = file.accuracy;
+    accuracyEl.hidden = !(a.races > 0 && a.teamErrorMs != null && a.baselineErrorMs != null);
+    if (!accuracyEl.hidden) {
+      accuracyEl.textContent = `This season, team forecasts were off by ${secs(a.teamErrorMs!)} per lap on average (${secs(a.baselineErrorMs!)} without any information). The predicted winner won ${a.winnersRight} of ${a.races} times.`;
+    }
+  }
+
+  function fillRaces(selected: number) {
+    raceSel.replaceChildren(...file!.rounds.map((r) =>
+      new Option(`${r.round}. ${r.name}${r.done ? '' : ' (upcoming)'}`, String(r.raceId), false, r.raceId === selected)));
+  }
+
+  async function loadSeason(year: number, params: URLSearchParams | null) {
+    const ticket = ++loading;
+    let f: ForecastFile;
+    try { f = await fetchForecast(year); } catch { if (ticket === loading) { file = null; fail("Couldn't load data for this season."); } return; }
+    if (ticket !== loading) return; // a newer season was picked meanwhile
+    file = f;
+    colors = assignTeamColors(f.rounds.flatMap((r) => r.teams.map((t) => t.constructorRef)));
+    fillRaces(params ? parseForecastRace(params, f) : defaultForecastRound(f));
+    draw(); updateUrl();
+  }
+
+  async function init() {
+    try { index = await fetchForecastIndex(); } catch { return fail("Couldn't load the season list."); }
+    const params = new URLSearchParams(location.search);
+    const season = parseForecastSeason(params, index);
+    tab = parseForecastTab(params.get('tab'));
+    seasonSel.replaceChildren(...[...index.seasons].reverse().map((y) => new Option(String(y), String(y), false, y === season)));
+    drawTabs();
+    await loadSeason(season, params);
+
+    seasonSel.addEventListener('change', () => loadSeason(Number(seasonSel.value), null));
+    raceSel.addEventListener('change', () => { draw(); updateUrl(); });
+    const order: ForecastTab[] = ['pace', 'order', 'chances'];
+    for (const [t, b] of Object.entries(tabs) as [ForecastTab, HTMLButtonElement][]) {
+      b.addEventListener('click', () => { tab = t; drawTabs(); draw(); updateUrl(); });
+      b.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const next = order[(order.indexOf(t) + (e.key === 'ArrowRight' ? 1 : 2)) % 3];
+        tab = next; drawTabs(); draw(); updateUrl(); tabs[next].focus();
+      });
+    }
+    let timer: number | undefined;
+    addEventListener('resize', () => { clearTimeout(timer); timer = window.setTimeout(draw, 150); });
+  }
+  init();
+</script>
