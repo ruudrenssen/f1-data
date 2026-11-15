@@ -54,3 +54,18 @@
 .chart .grid-focus { fill: none; stroke: var(--fg); stroke-width: 1.5; pointer-events: none; }
 .grid-legend { vertical-align: middle; font-size: 12px; }
 .grid-legend text { fill: var(--muted); }
+.chart .fc-range { stroke: var(--fg); stroke-width: 1.5; opacity: 0.45; }
+.chart .fc-nudge { stroke: var(--fg); stroke-width: 2.5; }
+.chart .fc-actual { fill: var(--card); stroke: var(--fg); stroke-width: 2; }
+.chart .fc-code { fill: var(--fg); font-weight: 600; font-size: 13px; }
+.chart .fc-pos { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart .fc-link { stroke-width: 2; opacity: 0.7; fill: none; }
+.fc-chances { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.fc-chances th, .fc-chances td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.fc-chances th { font-weight: 600; color: var(--muted); }
+.fc-chances .num { text-align: right; font-variant-numeric: tabular-nums; }
+.fc-chances .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 0.4rem; }
+.fc-pct { display: inline-block; min-width: 2.6rem; }
+.fc-meter { display: inline-block; width: 48px; height: 6px; margin-left: 0.4rem; background: var(--line); border-radius: 3px; vertical-align: middle; overflow: hidden; }
+.fc-meter > span { display: block; height: 100%; background: var(--fg); opacity: 0.6; }
+@media (max-width: 520px) { .fc-meter, .fc-chances .muted { display: none; } }
