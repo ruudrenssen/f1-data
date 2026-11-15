@@ -14,6 +14,7 @@ test('a finished season opens on its last GP with actual results', async ({ page
   await expect(page.locator('#race option:checked')).toContainText('Abu Dhabi');
   await expect(page.locator('.fc-actual').first()).toBeAttached();
   await expect(page.getByText(/The predicted winner won \d+ of \d+ times/)).toBeVisible();
+  await expect(page.getByText(/built from that season and later ones/)).toBeVisible();
 });
 
 test('tabs switch views and are kept in the URL', async ({ page }) => {

@@ -63,7 +63,10 @@ export function buildForecastFiles(t: Tables, races: RaceFile[], seasons: Season
         const actual = done ? ratios.get(m.raceId) ?? new Map<number, number>() : new Map<number, number>();
         const info = new Map<number, TeamRatio>();
         for (const p of past) for (const tr of teamRows.get(p.raceId) ?? []) info.set(tr.constructorId, tr);
+        // Only teams that entered the latest race used: a team that has left gets no forecast.
+        const entered = new Set(raceFiles.get(past.at(-1)!.raceId)!.drivers.map((d) => d.constructorId));
         for (const [cid, tr] of info) {
+          if (!entered.has(cid)) continue;
           const form = weightedForm(pastRaces.filter((p) => p.ratios.has(cid)).map((p) => p.ratios.get(cid)!));
           if (form == null) continue;
           const formMs = toMs(form);

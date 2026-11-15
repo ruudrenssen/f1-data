@@ -64,6 +64,12 @@ describe('forecast files', () => {
     check('win', (d) => d.actual === 1 && !d.retired, [0, 0.1, 0.3, 0.6, 1.01]);
     check('podium', (d) => d.actual! <= 3 && !d.retired, [0, 0.2, 0.5, 0.8, 1.01]);
   });
+  it('every forecast team has drivers in the forecast', () => {
+    for (const f of files) for (const r of f.rounds) {
+      const withDrivers = new Set(r.drivers.map((d) => d.constructorId));
+      expect(r.teams.filter((t) => !withDrivers.has(t.constructorId)).map((t) => `${f.year} ${r.round} ${t.team}`)).toEqual([]);
+    }
+  });
   it('a team whose actual ratio is dropped has no actualMs', () => {
     let found = 0;
     for (const f of files) {
