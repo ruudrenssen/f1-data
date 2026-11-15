@@ -1,7 +1,7 @@
 # Race forecast — design
 
 Date: 2026-11-15
-Status: awaiting Rudy's approval
+Status: approved by Rudy on 2026-11-15
 
 ## Intent
 
