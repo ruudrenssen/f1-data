@@ -1,4 +1,4 @@
-import type { ChampEntry, ChampionshipIndex, CircuitsFile, IndexFile, RaceFile } from './types';
+import type { ChampEntry, ChampionshipIndex, CircuitsFile, ForecastFile, ForecastIndex, IndexFile, RaceFile } from './types';
 
 const int = (v: string | null) => (v != null && /^\d+$/.test(v) ? Number(v) : null);
 
@@ -102,4 +102,27 @@ export function pickEntries(refs: string[], entries: Pick<ChampEntry, 'ref'>[]):
 
 export function championshipParams(season: number, mode: ChampMode, show: string[]): URLSearchParams {
   return new URLSearchParams({ season: String(season), mode, show: show.join(',') });
+}
+
+export type ForecastTab = 'pace' | 'order' | 'chances';
+
+/** Unknown season → the latest. */
+export function parseForecastSeason(params: URLSearchParams, index: ForecastIndex): number {
+  const y = int(params.get('season'));
+  return y != null && index.seasons.includes(y) ? y : index.seasons.at(-1)!;
+}
+
+/** The first GP not run yet, or the last GP once the season is over. */
+export function defaultForecastRound(file: Pick<ForecastFile, 'rounds'>): number {
+  return (file.rounds.find((r) => !r.done) ?? file.rounds.at(-1)!).raceId;
+}
+
+/** A race of this season, else the default GP. */
+export function parseForecastRace(params: URLSearchParams, file: Pick<ForecastFile, 'rounds'>): number {
+  const id = int(params.get('race'));
+  return id != null && file.rounds.some((r) => r.raceId === id) ? id : defaultForecastRound(file);
+}
+
+export function parseForecastTab(param: string | null): ForecastTab {
+  return param === 'order' || param === 'chances' ? param : 'pace';
 }

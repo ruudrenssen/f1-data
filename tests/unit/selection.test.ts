@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { carryDrivers, championshipParams, parseChampionshipSelection, pickEntries, circuitParams, parseCircuitSelection, carryReference, parseGap, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference } from '../../src/lib/selection';
-import type { ChampEntry, ChampionshipIndex, CircuitsFile, Driver, IndexFile, RaceFile } from '../../src/lib/types';
+import { defaultForecastRound, parseForecastRace, parseForecastSeason, parseForecastTab, carryDrivers, championshipParams, parseChampionshipSelection, pickEntries, circuitParams, parseCircuitSelection, carryReference, parseGap, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference } from '../../src/lib/selection';
+import type { ForecastFile, ChampEntry, ChampionshipIndex, CircuitsFile, Driver, IndexFile, RaceFile } from '../../src/lib/types';
 
 const meta = (raceId: number, year: number, round: number) => ({ raceId, year, round, name: `R${raceId}`, date: '' });
 const index: IndexFile = {
@@ -135,4 +135,24 @@ describe('championship selection', () => {
   it('keeps known refs in standings order', () => expect(pickEntries(['d', 'nobody', 'b'], entries)).toEqual(['b', 'd']));
   it('defaults to the top 3', () => expect(pickEntries(['nobody'], entries)).toEqual(['a', 'b', 'c']));
   it('writes the URL', () => expect(championshipParams(2021, 'drivers', ['a', 'b']).toString()).toBe('season=2021&mode=drivers&show=a%2Cb'));
+});
+
+describe('forecast selection', () => {
+  const mk = (done: boolean[]) => ({ year: 2026, rounds: done.map((d, i) => ({ raceId: i + 1, done: d })) } as unknown as ForecastFile);
+  const file = mk([true, false, false]);
+  const doneFile = mk([true, true, true]);
+  it('defaults to the next unrun GP', () => { expect(defaultForecastRound(file)).toBe(2); });
+  it('defaults to the last GP once the season is over', () => { expect(defaultForecastRound(doneFile)).toBe(3); });
+  it('keeps a race of this season, drops others', () => {
+    expect(parseForecastRace(new URLSearchParams('race=1'), file)).toBe(1);
+    expect(parseForecastRace(new URLSearchParams('race=999'), file)).toBe(2);
+    expect(parseForecastRace(new URLSearchParams('race=abc'), file)).toBe(2);
+  });
+  it('unknown season → latest; unknown tab → pace', () => {
+    expect(parseForecastSeason(new URLSearchParams('season=1990'), { seasons: [2014, 2026] })).toBe(2026);
+    expect(parseForecastSeason(new URLSearchParams('season=2014'), { seasons: [2014, 2026] })).toBe(2014);
+    expect(parseForecastTab('chances')).toBe('chances');
+    expect(parseForecastTab('nope')).toBe('pace');
+    expect(parseForecastTab(null)).toBe('pace');
+  });
 });
