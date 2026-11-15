@@ -13,7 +13,7 @@ Projections ("who should do well this Sunday, given the circuits most like it") 
 
 - Show which circuits form families, at a glance (network view, the default).
 - Let a curious viewer check any pair exactly (grid view).
-- Be honest about uncertainty: newer circuits (Las Vegas: 3 races with data, Zandvoort: 5 since 2014) rest on few data points, and most links are weak (|r| < 0.3).
+- Be honest about uncertainty: newer circuits (Las Vegas: 3 races with data, Zandvoort: 5 since 2014) rest on few data points, and most links are weak (|r| < 0.2).
 - Let the viewer pick an era, since the 2022 rule change may have reshuffled the families.
 
 ## Non-goals
@@ -111,7 +111,7 @@ Nav label: "Circuit similarity". URL: `?view=network|grid&period=2014|2014-2021|
 
 ### Network view (default)
 - One node per circuit, labelled with its name.
-- A line between two circuits when `r ≥ 0.3` and `n ≥ 15`. Line thickness by `r`. Only positive links are drawn.
+- A line between two circuits when `r ≥ 0.2` and `n ≥ 15`. Line thickness by `r`. Only positive links are drawn.
 - Links with few shared team-seasons (`n < 60`) are drawn dashed, so thinly supported clusters (e.g. Zandvoort–Paul Ricard) read as tentative.
 - Force layout (d3-force), run to a fixed number of ticks before drawing so it does not wobble; same input gives the same picture (seed the initial positions deterministically, e.g. from the cluster order on a circle).
 - Circuits without any link still show, placed around the edge.
