@@ -1,0 +1,38 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import { buildChampionshipFiles, buildChampionshipIndex } from '../../src/lib/championship';
+import { loadTables } from '../../src/lib/raceData';
+import type { ChampionshipFile } from '../../src/lib/types';
+
+describe('championship files from the real data', () => {
+  let files: ChampionshipFile[];
+  const f = (y: number) => files.find((x) => x.year === y)!;
+  beforeAll(() => { files = buildChampionshipFiles(loadTables()); });
+
+  it('covers 1950 to 2026', () => { expect(files[0].year).toBe(1950); expect(files.at(-1)!.year).toBe(2026); });
+  it('2021 drivers end with Verstappen 395.5, Hamilton 387.5', () => {
+    const d = f(2021).drivers;
+    expect(d.slice(0, 2).map((e) => [e.ref, e.points.at(-1), e.positions.at(-1)])).toEqual([['max_verstappen', 395.5, 1], ['hamilton', 387.5, 2]]);
+  });
+  it('2021 constructors end with Mercedes 613.5', () => {
+    const m = f(2021).constructors![0];
+    expect(m).toMatchObject({ ref: 'mercedes', constructorRef: 'mercedes', dashed: false });
+    expect(m.points.at(-1)).toBe(613.5);
+  });
+  it('2026 has the full calendar with unrun rounds empty', () => {
+    const s = f(2026);
+    expect(s.rounds).toHaveLength(23);
+    expect(s.rounds.filter((r) => r.done)).toHaveLength(20);
+    expect(s.drivers[0].points.slice(20)).toEqual([null, null, null]);
+    expect(s.drivers[0].points[19]).toBe(390);
+  });
+  it('has no constructors before 1958', () => { expect(f(1957).constructors).toBeNull(); expect(f(1958).constructors).not.toBeNull(); });
+  it('colours a driver by their latest team', () => expect(f(2019).drivers.find((e) => e.ref === 'gasly')!.constructorRef).toBe('toro_rosso'));
+  it('dashes exactly one driver of a two-driver team', () => {
+    const merc = f(2021).drivers.filter((e) => e.constructorRef === 'mercedes');
+    expect(merc.map((e) => e.dashed)).toEqual([false, true]);
+  });
+  it('points never go down within a season', () => {
+    for (const e of f(2021).drivers) { const p = e.points.filter((v): v is number => v != null); expect(p).toEqual([...p].sort((a, b) => a - b)); }
+  });
+  it('index flags constructor seasons', () => expect(buildChampionshipIndex(files).seasons.find((s) => s.year === 1957)).toEqual({ year: 1957, hasConstructors: false }));
+});
