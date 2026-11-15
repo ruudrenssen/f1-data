@@ -34,5 +34,9 @@ describe('championship files from the real data', () => {
   it('points never go down within a season', () => {
     for (const e of f(2021).drivers) { const p = e.points.filter((v): v is number => v != null); expect(p).toEqual([...p].sort((a, b) => a - b)); }
   });
+  it('decodes HTML entities in names', () => {
+    const lotus = f(1971).constructors!.find((e) => e.ref.includes('pw') || e.name.includes('Whitney'))!;
+    expect(lotus.label).toBe('Lotus-Pratt & Whitney');
+  });
   it('index flags constructor seasons', () => expect(buildChampionshipIndex(files).seasons.find((s) => s.year === 1957)).toEqual({ year: 1957, hasConstructors: false }));
 });

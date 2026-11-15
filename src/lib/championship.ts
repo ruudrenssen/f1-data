@@ -2,6 +2,9 @@ import { num, type Row } from './csv';
 import { driverCode, type Tables } from './raceData';
 import type { ChampEntry, ChampionshipFile, ChampionshipIndex, ChampRound } from './types';
 
+/** The CSVs hold a few HTML-escaped names ("Lotus-Pratt &amp; Whitney"). */
+const decode = (s: string) => s.replace(/&amp;/g, '&');
+
 type Meta = Omit<ChampEntry, 'points' | 'positions' | 'dashed'>;
 
 /** Running totals per round from a standings table; entries sorted by position at the last run round. */
@@ -65,12 +68,13 @@ export function buildChampionshipFiles(t: Tables): ChampionshipFile[] {
       const c = constructors.get(teamOf.get(id)?.constructorId ?? '');
       const label = driverCode(d.code, d.surname!, taken);
       taken.add(label);
-      return { ref: d.driverRef!, label, name: `${d.forename} ${d.surname}`, constructorRef: c?.constructorRef ?? d.driverRef!, team: c?.name ?? '' };
+      return { ref: d.driverRef!, label, name: `${d.forename} ${d.surname}`, constructorRef: c?.constructorRef ?? d.driverRef!, team: decode(c?.name ?? '') };
     }));
     const consRows = cs.get(y);
     const consEntries = consRows ? entries(rounds, consRows, 'constructorId', (id) => {
       const c = constructors.get(id)!;
-      return { ref: c.constructorRef!, label: c.name!, name: c.name!, constructorRef: c.constructorRef!, team: c.name! };
+      const name = decode(c.name!);
+      return { ref: c.constructorRef!, label: name, name, constructorRef: c.constructorRef!, team: name };
     }) : null;
     return { year: num(y)!, rounds, drivers: driverEntries, constructors: consEntries };
   });
