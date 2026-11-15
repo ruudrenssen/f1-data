@@ -1,4 +1,4 @@
-import type { ChampionshipFile, ChampionshipIndex, CircuitsFile, IndexFile, RaceFile, SeasonFile } from './types';
+import type { ChampionshipFile, ChampionshipIndex, CircuitsFile, ForecastFile, ForecastIndex, IndexFile, RaceFile, SeasonFile } from './types';
 
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(path);
@@ -12,3 +12,5 @@ export const fetchSeason = (year: number) => getJson<SeasonFile>(`/data/seasons/
 export const fetchCircuits = () => getJson<CircuitsFile>('/data/circuits.json');
 export const fetchChampionshipIndex = () => getJson<ChampionshipIndex>('/data/championship/index.json');
 export const fetchChampionship = (year: number) => getJson<ChampionshipFile>(`/data/championship/${year}.json`);
+export const fetchForecastIndex = () => getJson<ForecastIndex>('/data/forecast/index.json');
+export const fetchForecast = (year: number) => getJson<ForecastFile>(`/data/forecast/${year}.json`);

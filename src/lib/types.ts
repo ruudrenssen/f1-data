@@ -32,3 +32,26 @@ export type ChampEntry = {
 };
 export type ChampionshipFile = { year: number; rounds: ChampRound[]; drivers: ChampEntry[]; constructors: ChampEntry[] | null };
 export type ChampionshipIndex = { seasons: { year: number; hasConstructors: boolean }[] };
+export type ForecastTeam = { constructorId: number; constructorRef: string; team: string;
+  formMs: number; nudgeMs: number; lowMs: number; highMs: number; actualMs: number | null };
+export type ForecastDriver = { driverId: number; code: string; name: string; constructorId: number; constructorRef: string; dashed: boolean;
+  /** 1-based forecast position. */
+  predicted: number;
+  /** positionOrder in the result; null for upcoming GPs or drivers not in the result. */
+  actual: number | null;
+  /** The actual result was a retirement. */
+  retired: boolean;
+  /** null when the team has no forecast. */
+  chances: { win: number; podium: number; points: number } | null };
+export type ForecastRound = { raceId: number; round: number; name: string; date: string; circuitId: number; circuit: string;
+  done: boolean;
+  /** Earlier races used; fewer than 3 → teams and drivers are empty. */
+  basedOn: number;
+  similar: { name: string; r: number }[];
+  /** Fastest first (formMs + nudgeMs). */
+  teams: ForecastTeam[];
+  /** In predicted order. */
+  drivers: ForecastDriver[] };
+export type ForecastAccuracy = { races: number; teamErrorMs: number | null; baselineErrorMs: number | null; winnersRight: number };
+export type ForecastFile = { year: number; rounds: ForecastRound[]; accuracy: ForecastAccuracy };
+export type ForecastIndex = { seasons: number[] };
