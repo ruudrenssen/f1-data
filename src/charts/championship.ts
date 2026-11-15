@@ -5,9 +5,9 @@ const margin = { top: 24, right: 96, bottom: 88, left: 56 };
 /** Minimum vertical distance between end labels, in px. */
 const LABEL_GAP = 12;
 
-/** "Monaco Grand Prix" → "Monaco"; names without "Grand Prix" unchanged. */
+/** "Monaco Grand Prix" → "Monaco"; "Grand Prix" elsewhere in the name → "GP"; names without it unchanged. */
 export function shortRaceName(name: string): string {
-  return name.replace(/\s*Grand Prix$/, '') || name;
+  return name.replace(/\s*Grand Prix$/, '').replace(/Grand Prix/g, 'GP') || name;
 }
 
 /** Highest points among the given entries (0 when none). Drives the y domain. */
@@ -83,7 +83,7 @@ export function renderChampionship(el: HTMLElement, file: ChampionshipFile, entr
       const px = d3.pointer(ev)[0];
       const i = done.reduce((a, b) => (Math.abs(x(b)! - px) < Math.abs(x(a)! - px) ? b : a));
       rule.attr('x1', x(i)!).attr('x2', x(i)!).style('opacity', 1);
-      const rows = entries.filter((e) => e.points[i] != null).sort((a, b) => b.points[i]! - a.points[i]!)
+      const rows = entries.filter((e) => e.points[i] != null).sort((a, b) => b.points[i]! - a.points[i]! || (a.positions[i] ?? Infinity) - (b.positions[i] ?? Infinity))
         .map((e) => `<tr><td>${e.label}</td><td>${fmtPoints(e.points[i]!)}</td><td>${e.positions[i] != null ? `P${e.positions[i]}` : ''}</td></tr>`).join('');
       const [tx, ty] = d3.pointer(ev, el);
       tooltip.html(`<b>Round ${rounds[i].round} · ${rounds[i].name}</b><table>${rows}</table>`).style('opacity', 1)

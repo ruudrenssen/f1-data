@@ -6,6 +6,7 @@ const e = (points: (number | null)[]) => ({ ref: 'x', label: 'X', name: 'X', con
 
 describe('championship chart helpers', () => {
   it('shortens race names', () => { expect(shortRaceName('Abu Dhabi Grand Prix')).toBe('Abu Dhabi'); expect(shortRaceName('Indianapolis 500')).toBe('Indianapolis 500'); });
+  it('shortens long names to fit under the axis', () => expect(shortRaceName('Bahrain Grand Prix in Malaysia')).toBe('Bahrain GP in Malaysia'));
   it('takes the max over visible entries only', () => expect(maxPoints([e([0, 10, null]), e([0, 4, null])])).toBe(10));
   it('is 0 for no entries', () => expect(maxPoints([])).toBe(0));
   it('pushes equal labels apart', () => {
