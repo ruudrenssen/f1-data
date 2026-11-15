@@ -1,0 +1,125 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/chart.css';
+---
+<Base title="Championship">
+  <h1>Championship</h1>
+  <div class="controls">
+    <label>Season <select id="season"></select></label>
+    <div class="toggle" role="group" aria-label="Championship">
+      <button type="button" id="mode-drivers" aria-pressed="true">Drivers</button>
+      <button type="button" id="mode-constructors" aria-pressed="false">Constructors</button>
+    </div>
+  </div>
+  <div class="chips" id="entries" aria-label="Shown in the chart"></div>
+  <div class="chart" id="chart"></div>
+  <p class="muted">Official standings after each round, sprint points included. Before 1991 only a driver's best results counted, so a total can stay flat after a points finish. Rounds not run yet are left empty. Dashed lines are the second driver of a team.</p>
+</Base>
+
+<style>
+  .toggle { display: inline-flex; min-height: var(--control-h); border: 1px solid var(--line); border-radius: var(--control-radius); overflow: hidden; }
+  .toggle button { font: inherit; font-size: 0.95rem; padding: 0 1rem; border: 0; background: var(--card); color: var(--fg); cursor: pointer; }
+  .toggle button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .toggle button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .chart :global(.x-axis .not-run text) { fill: var(--muted); }
+  .chart :global(.champ-label) { font-size: 12px; font-weight: 600; pointer-events: none; }
+</style>
+
+<script>
+  import { fetchChampionship, fetchChampionshipIndex } from '../lib/data';
+  import { championshipParams, parseChampionshipSelection, pickEntries, type ChampMode } from '../lib/selection';
+  import { renderChampionship } from '../charts/championship';
+  import { assignTeamColors } from '../lib/teamColors';
+  import type { ChampEntry, ChampionshipFile, ChampionshipIndex } from '../lib/types';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const seasonSel = $<HTMLSelectElement>('season');
+  const modeBtns: Record<ChampMode, HTMLButtonElement> = { drivers: $('mode-drivers'), constructors: $('mode-constructors') };
+  const chips = $<HTMLDivElement>('entries');
+  const chart = $<HTMLDivElement>('chart');
+
+  let index: ChampionshipIndex;
+  let file: ChampionshipFile | null = null;
+  let mode: ChampMode = 'drivers';
+  let shown: string[] = [];
+  let colors = new Map<string, string>();
+  let loading = 0;
+
+  const fail = (msg: string) => { chips.replaceChildren(); chart.innerHTML = `<p class="error">${msg}</p>`; };
+  const entries = (): ChampEntry[] => (mode === 'constructors' ? file?.constructors : file?.drivers) ?? [];
+
+  function updateUrl() {
+    if (file) history.replaceState(null, '', `?${championshipParams(file.year, mode, shown)}`);
+  }
+
+  function drawModes() {
+    const hasCons = index.seasons.find((s) => s.year === Number(seasonSel.value))?.hasConstructors ?? false;
+    modeBtns.constructors.disabled = !hasCons;
+    modeBtns.constructors.title = hasCons ? '' : "No constructors' championship before 1958";
+    for (const [m, b] of Object.entries(modeBtns)) b.setAttribute('aria-pressed', String(m === mode));
+  }
+
+  function drawChips() {
+    chips.replaceChildren(...entries().map((e) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.title = mode === 'drivers' ? `${e.name} (${e.team})` : e.name;
+      b.setAttribute('aria-pressed', String(shown.includes(e.ref)));
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.setAttribute('aria-hidden', 'true');
+      sw.style.background = colors.get(e.constructorRef)!;
+      b.append(sw, e.label);
+      b.addEventListener('click', () => {
+        const next = shown.includes(e.ref) ? shown.filter((r) => r !== e.ref) : [...shown, e.ref];
+        // Keep standings order so the URL and tooltip order stay stable.
+        shown = entries().map((x) => x.ref).filter((r) => next.includes(r));
+        drawChips(); draw(); updateUrl();
+      });
+      return b;
+    }));
+  }
+
+  function draw() {
+    if (!file) return;
+    const visible = entries().filter((e) => shown.includes(e.ref));
+    if (!visible.length) { chart.innerHTML = `<p class="muted">Pick one or more ${mode === 'drivers' ? 'drivers' : 'teams'}.</p>`; return; }
+    renderChampionship(chart, file, visible, colors);
+  }
+
+  function setMode(m: ChampMode) {
+    if (m === mode || !file || (m === 'constructors' && !file.constructors)) return;
+    mode = m;
+    shown = pickEntries([], entries());
+    drawModes(); drawChips(); draw(); updateUrl();
+  }
+
+  async function loadSeason(year: number, keep: string[]) {
+    const ticket = ++loading;
+    let f: ChampionshipFile;
+    try { f = await fetchChampionship(year); } catch { if (ticket === loading) { file = null; fail("Couldn't load data for this season."); } return; }
+    if (ticket !== loading) return; // a newer season was picked meanwhile
+    file = f;
+    if (mode === 'constructors' && !file.constructors) mode = 'drivers';
+    colors = assignTeamColors(file.drivers.map((e) => e.constructorRef).concat(file.constructors?.map((e) => e.ref) ?? []));
+    shown = pickEntries(keep, entries());
+    drawModes(); drawChips(); draw(); updateUrl();
+  }
+
+  async function init() {
+    try { index = await fetchChampionshipIndex(); } catch { return fail("Couldn't load the season list."); }
+    const sel = parseChampionshipSelection(new URLSearchParams(location.search), index);
+    seasonSel.replaceChildren(...[...index.seasons].reverse().map((s) => new Option(String(s.year), String(s.year), false, s.year === sel.season)));
+    mode = sel.mode;
+    drawModes();
+    await loadSeason(sel.season, sel.show);
+
+    seasonSel.addEventListener('change', () => { drawModes(); loadSeason(Number(seasonSel.value), shown); });
+    modeBtns.drivers.addEventListener('click', () => setMode('drivers'));
+    modeBtns.constructors.addEventListener('click', () => setMode('constructors'));
+    let t: number | undefined;
+    addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(draw, 150); });
+  }
+  init();
+</script>

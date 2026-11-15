@@ -1,4 +1,4 @@
-import type { CircuitsFile, IndexFile, RaceFile } from './types';
+import type { ChampEntry, ChampionshipIndex, CircuitsFile, IndexFile, RaceFile } from './types';
 
 const int = (v: string | null) => (v != null && /^\d+$/.test(v) ? Number(v) : null);
 
@@ -81,4 +81,25 @@ export function circuitParams(sel: CircuitSelection): URLSearchParams {
   const p = new URLSearchParams({ view: sel.view, period: sel.period });
   if (sel.circuit) p.set('circuit', sel.circuit);
   return p;
+}
+
+export type ChampMode = 'drivers' | 'constructors';
+/** Entries switched on when nothing (valid) is asked for: the top of the standings. */
+export const DEFAULT_SHOWN = 3;
+
+/** Season (unknown → latest) and mode (unknown, or constructors before 1958 → drivers); `show` is the raw ref list. */
+export function parseChampionshipSelection(params: URLSearchParams, index: ChampionshipIndex): { season: number; mode: ChampMode; show: string[] } {
+  const s = index.seasons.find((x) => x.year === int(params.get('season'))) ?? index.seasons.at(-1)!;
+  const mode: ChampMode = params.get('mode') === 'constructors' && s.hasConstructors ? 'constructors' : 'drivers';
+  return { season: s.year, mode, show: (params.get('show') ?? '').split(',').filter(Boolean) };
+}
+
+/** Refs present in `entries`, in standings order; none left → the first DEFAULT_SHOWN. */
+export function pickEntries(refs: string[], entries: Pick<ChampEntry, 'ref'>[]): string[] {
+  const kept = entries.filter((e) => refs.includes(e.ref)).map((e) => e.ref);
+  return kept.length ? kept : entries.slice(0, DEFAULT_SHOWN).map((e) => e.ref);
+}
+
+export function championshipParams(season: number, mode: ChampMode, show: string[]): URLSearchParams {
+  return new URLSearchParams({ season: String(season), mode, show: show.join(',') });
 }

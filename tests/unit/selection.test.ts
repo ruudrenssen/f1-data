@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { carryDrivers, circuitParams, parseCircuitSelection, carryReference, parseGap, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference } from '../../src/lib/selection';
-import type { CircuitsFile, Driver, IndexFile, RaceFile } from '../../src/lib/types';
+import { carryDrivers, championshipParams, parseChampionshipSelection, pickEntries, circuitParams, parseCircuitSelection, carryReference, parseGap, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference } from '../../src/lib/selection';
+import type { ChampEntry, ChampionshipIndex, CircuitsFile, Driver, IndexFile, RaceFile } from '../../src/lib/types';
 
 const meta = (raceId: number, year: number, round: number) => ({ raceId, year, round, name: `R${raceId}`, date: '' });
 const index: IndexFile = {
@@ -123,4 +123,16 @@ describe('parseCircuitSelection', () => {
     expect(circuitParams({ view: 'grid', period: '2022', circuit: null }).toString()).toBe('view=grid&period=2022');
     expect(circuitParams({ view: 'network', period: '2014', circuit: 'monza' }).toString()).toBe('view=network&period=2014&circuit=monza');
   });
+});
+
+describe('championship selection', () => {
+  const idx: ChampionshipIndex = { seasons: [{ year: 1957, hasConstructors: false }, { year: 2021, hasConstructors: true }] };
+  const entries = ['a', 'b', 'c', 'd', 'e'].map((ref) => ({ ref }) as ChampEntry);
+
+  it('falls back to the latest season and drivers', () => expect(parseChampionshipSelection(new URLSearchParams('season=1800&mode=x'), idx)).toEqual({ season: 2021, mode: 'drivers', show: [] }));
+  it('refuses constructors before 1958', () => expect(parseChampionshipSelection(new URLSearchParams('season=1957&mode=constructors'), idx).mode).toBe('drivers'));
+  it('reads the shown refs', () => expect(parseChampionshipSelection(new URLSearchParams('season=2021&mode=constructors&show=b,a'), idx)).toEqual({ season: 2021, mode: 'constructors', show: ['b', 'a'] }));
+  it('keeps known refs in standings order', () => expect(pickEntries(['d', 'nobody', 'b'], entries)).toEqual(['b', 'd']));
+  it('defaults to the top 3', () => expect(pickEntries(['nobody'], entries)).toEqual(['a', 'b', 'c']));
+  it('writes the URL', () => expect(championshipParams(2021, 'drivers', ['a', 'b']).toString()).toBe('season=2021&mode=drivers&show=a%2Cb'));
 });
