@@ -80,3 +80,5 @@
 .chart .qr-cut text { fill: var(--muted); font-size: 10px; }
 .chart .qr-break { stroke: var(--card); stroke-width: 3; }
 .chart .qr-row:hover .qr-hit { fill: var(--line); opacity: 0.35; }
+.chart .qs-row.faded { opacity: 0.4; }
+.chart .qs-label { fill: var(--fg); font-size: 12px; }
