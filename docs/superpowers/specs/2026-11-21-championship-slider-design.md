@@ -1,6 +1,6 @@
 # Championship round slider and "title decided" marker — design (short)
 
-Draft for Rudy's approval, 2026-11-21. Builds on `2026-11-15-championship-design.md`.
+Approved by Rudy on 2026-11-21. Builds on `2026-11-15-championship-design.md`.
 
 ## Intent
 Let you relive how a season unfolded by dragging through its rounds, and see the moment the title was decided.
