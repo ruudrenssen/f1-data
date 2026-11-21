@@ -1,7 +1,8 @@
 import { num, type Row } from './csv';
 import { parseQualiTime } from './format';
 import { driverCode, type Tables } from './raceData';
-import type { QualiRace, QualiRow, QualiSession } from './types';
+import { median } from './stats';
+import type { QualiEntry, QualiFile, QualiIndex, QualiRace, QualiRow, QualiSession } from './types';
 
 /** Knockout Q1/Q2/Q3 from this season on; before it the extra columns mean something else (2005 aggregate). */
 const KNOCKOUT_FROM = 2006;
@@ -104,4 +105,65 @@ function markCuts(races: QualiRace[]): void {
       for (const x of r.rows) if (x.position != null && x.lastSession != null && x.lastSession > impliedSession(x.position, r.cuts)) x.tag = x.lastSession;
     }
   }
+}
+
+/** Season values are shown in ms on this reference lap. */
+export const REFERENCE_LAP_MS = 90000;
+
+type Acc = { label: string; constructorRef: string; gaps: number[]; gained: number[] };
+
+/** One entry per key; `gaps` are per-race fractions of the fastest lap. Sorted best gap first, faded entries last. */
+export function seasonEntries(acc: Map<string, Acc>, racesWithData: number, thin: boolean): QualiEntry[] {
+  const out: QualiEntry[] = [...acc].map(([ref, a]) => {
+    const ms = a.gaps.map((g) => g * REFERENCE_LAP_MS);
+    return {
+      ref, label: a.label, constructorRef: a.constructorRef, races: a.gaps.length,
+      gapMs: median(ms), bestGapMs: ms.length ? Math.min(...ms) : null, worstGapMs: ms.length ? Math.max(...ms) : null,
+      finishes: a.gained.length, gainedTotal: a.gained.reduce((s, x) => s + x, 0),
+      gainedAvg: a.gained.length ? a.gained.reduce((s, x) => s + x, 0) / a.gained.length : null,
+      faded: thin || a.gaps.length < racesWithData / 3,
+    };
+  });
+  const key = (e: QualiEntry) => e.gapMs ?? Infinity;
+  return out.sort((a, b) => Number(a.faded) - Number(b.faded) || key(a) - key(b));
+}
+
+export function buildQualifyingFiles(t: Tables): QualiFile[] {
+  const races = buildQualiRaces(t);
+  const driverRef = new Map(t.drivers.map((d) => [num(d.driverId)!, d.driverRef!]));
+  const totals = new Map<number, number>();
+  for (const r of t.races) totals.set(num(r.year)!, (totals.get(num(r.year)!) ?? 0) + 1);
+  const byYear = new Map<number, QualiRace[]>();
+  for (const r of races) { const y = Number(r.date.slice(0, 4)); (byYear.get(y) ?? byYear.set(y, []).get(y)!).push(r); }
+
+  return [...byYear].map(([year, rs]) => {
+    const totalRaces = totals.get(year)!;
+    const thin = rs.length < totalRaces / 2;
+    const drivers = new Map<string, Acc>();
+    const teams = new Map<string, Acc>();
+    const get = (m: Map<string, Acc>, k: string, label: string, constructorRef: string) => {
+      const a = m.get(k) ?? m.set(k, { label, constructorRef, gaps: [], gained: [] }).get(k)!;
+      a.label = label; a.constructorRef = constructorRef; // races are in date order, so the latest wins
+      return a;
+    };
+    for (const r of rs) {
+      const fastest = Math.min(...r.rows.map((x) => x.bestMs ?? Infinity));
+      const teamBest = new Map<string, number>();
+      for (const x of r.rows) {
+        const d = get(drivers, driverRef.get(x.driverId)!, x.code, x.constructorRef);
+        const tm = get(teams, x.constructorRef, x.team, x.constructorRef);
+        if (x.gained != null) { d.gained.push(x.gained); tm.gained.push(x.gained); }
+        if (x.bestMs == null) continue;
+        const frac = x.bestMs / fastest - 1;
+        d.gaps.push(frac);
+        teamBest.set(x.constructorRef, Math.min(teamBest.get(x.constructorRef) ?? Infinity, frac));
+      }
+      for (const [ref, frac] of teamBest) teams.get(ref)!.gaps.push(frac);
+    }
+    return { year, totalRaces, thin, races: rs, drivers: seasonEntries(drivers, rs.length, thin), teams: seasonEntries(teams, rs.length, thin) };
+  });
+}
+
+export function buildQualifyingIndex(files: QualiFile[]): QualiIndex {
+  return { seasons: files.map((f) => ({ year: f.year, races: f.races.length, totalRaces: f.totalRaces })) };
 }
