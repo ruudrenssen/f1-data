@@ -1,4 +1,4 @@
-import type { ChampEntry, ChampionshipIndex, CircuitsFile, ForecastFile, ForecastIndex, IndexFile, RaceFile } from './types';
+import type { ChampEntry, ChampRound, ChampionshipIndex, CircuitsFile, ForecastFile, ForecastIndex, IndexFile, RaceFile } from './types';
 
 const int = (v: string | null) => (v != null && /^\d+$/.test(v) ? Number(v) : null);
 
@@ -100,8 +100,23 @@ export function pickEntries(refs: string[], entries: Pick<ChampEntry, 'ref'>[]):
   return kept.length ? kept : entries.slice(0, DEFAULT_SHOWN).map((e) => e.ref);
 }
 
-export function championshipParams(season: number, mode: ChampMode, show: string[]): URLSearchParams {
-  return new URLSearchParams({ season: String(season), mode, show: show.join(',') });
+/** `round` is the 1-based round number; leave it out for the default (last run round). */
+export function championshipParams(season: number, mode: ChampMode, show: string[], round?: number): URLSearchParams {
+  const p = new URLSearchParams({ season: String(season), mode, show: show.join(',') });
+  if (round != null) p.set('round', String(round));
+  return p;
+}
+
+/** Index of the last run round (0 when none has run). */
+export function lastRunRound(rounds: Pick<ChampRound, 'done'>[]): number {
+  return Math.max(0, rounds.findLastIndex((r) => r.done));
+}
+
+/** Round index from the URL's 1-based `round`; unknown or unrun rounds → the last run round. */
+export function parseChampionshipRound(params: URLSearchParams, rounds: Pick<ChampRound, 'round' | 'done'>[]): number {
+  const n = int(params.get('round'));
+  const i = rounds.findIndex((r) => r.round === n);
+  return i >= 0 && rounds[i].done ? i : lastRunRound(rounds);
 }
 
 export type ForecastTab = 'pace' | 'order' | 'chances';

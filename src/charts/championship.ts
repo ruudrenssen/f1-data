@@ -1,7 +1,7 @@
 import * as d3 from 'd3';
-import type { ChampEntry, ChampionshipFile } from '../lib/types';
+import type { ChampDecided, ChampEntry, ChampionshipFile } from '../lib/types';
 
-const margin = { top: 24, right: 96, bottom: 88, left: 56 };
+const margin = { top: 24, right: 120, bottom: 88, left: 56 };
 /** Minimum vertical distance between end labels, in px. */
 const LABEL_GAP = 12;
 
@@ -29,8 +29,22 @@ export function spreadLabels(ys: number[], gap: number, max = Infinity): number[
 
 const fmtPoints = (v: number) => String(Math.round(v * 10) / 10);
 
-/** Running points per entry over the season's full calendar; the y-axis fits the given entries. */
-export function renderChampionship(el: HTMLElement, file: ChampionshipFile, entries: ChampEntry[], colors: Map<string, string>): void {
+/** "VER 43 · P2": label, points and position at round index `i`. */
+export function endLabel(e: ChampEntry, i: number): string {
+  const p = e.points[i], pos = e.positions[i];
+  return [e.label, p != null ? fmtPoints(p) : null].filter(Boolean).join(' ') + (pos != null ? ` · P${pos}` : '');
+}
+
+export type ChampChartOptions = {
+  /** Last round index drawn (the slider's position). */
+  upTo: number;
+  decided: ChampDecided | null;
+  /** Label of the champion's entry, for the marker; shown even when that entry is hidden. */
+  championLabel: string | null;
+};
+
+/** Running points per entry up to `opts.upTo`, in a frame fixed to the full calendar and the given entries' season-end totals. */
+export function renderChampionship(el: HTMLElement, file: ChampionshipFile, entries: ChampEntry[], colors: Map<string, string>, opts: ChampChartOptions): void {
   el.replaceChildren();
   const width = Math.max(320, el.clientWidth);
   const height = Math.min(600, Math.max(360, width * 0.55));
@@ -55,7 +69,7 @@ export function renderChampionship(el: HTMLElement, file: ChampionshipFile, entr
   g.append('text').attr('class', 'axis-title').attr('x', 0).attr('y', -10).text('Points');
 
   type P = { i: number; v: number };
-  const pts = (e: ChampEntry): P[] => e.points.flatMap((v, i) => (v == null ? [] : [{ i, v }]));
+  const pts = (e: ChampEntry): P[] => e.points.flatMap((v, i) => (v == null || i > opts.upTo ? [] : [{ i, v }]));
   const line = d3.line<P>().x((p) => x(p.i)!).y((p) => y(p.v));
   const layer = g.append('g');
   for (const e of entries) {
@@ -64,19 +78,27 @@ export function renderChampionship(el: HTMLElement, file: ChampionshipFile, entr
       .attr('stroke-dasharray', e.dashed ? '6 4' : null);
   }
 
+  // "Title decided" marker once the slider has reached that round.
+  const d = opts.decided;
+  if (d && d.round <= opts.upTo && opts.championLabel) {
+    g.append('line').attr('class', 'decided-mark').attr('x1', x(d.round)!).attr('x2', x(d.round)!).attr('y1', 0).attr('y2', innerH);
+    g.append('text').attr('class', 'decided-label').attr('x', x(d.round)! - 6).attr('y', 12).attr('text-anchor', 'end')
+      .text(`${opts.championLabel} champion`);
+  }
+
   // End labels at each line's last point, pushed apart so equal totals stay readable.
   const ends = entries.map((e) => pts(e).at(-1)).map((p) => (p ? { x: x(p.i)!, y: y(p.v) } : null));
   const spread = spreadLabels(ends.map((p) => p?.y ?? 0), LABEL_GAP, innerH);
   entries.forEach((e, k) => {
     if (!ends[k]) return;
     layer.append('text').attr('class', 'champ-label').attr('x', ends[k]!.x + 6).attr('y', spread[k] + 4)
-      .attr('fill', colors.get(e.constructorRef)!).text(e.label);
+      .attr('fill', colors.get(e.constructorRef)!).text(endLabel(e, pts(e).at(-1)!.i));
   });
 
   // Crosshair + tooltip on the nearest run round; the overlay sits on top so grid lines don't block it.
   const tooltip = d3.select(el).append('div').attr('class', 'tooltip').style('opacity', 0);
   const rule = g.append('line').attr('class', 'crosshair').attr('y1', 0).attr('y2', innerH).style('opacity', 0);
-  const done = rounds.map((r, i) => (r.done ? i : -1)).filter((i) => i >= 0);
+  const done = rounds.map((r, i) => (r.done && i <= opts.upTo ? i : -1)).filter((i) => i >= 0);
   g.append('rect').attr('class', 'overlay').attr('width', innerW).attr('height', innerH).attr('fill', 'transparent')
     .on('mousemove', (ev) => {
       if (!done.length) return;

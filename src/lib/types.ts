@@ -30,7 +30,11 @@ export type ChampEntry = {
   points: (number | null)[];
   positions: (number | null)[];
 };
-export type ChampionshipFile = { year: number; rounds: ChampRound[]; drivers: ChampEntry[]; constructors: ChampEntry[] | null };
+/** The round (index into `rounds`) after which the title could no longer be lost, and the champion's entry ref. */
+export type ChampDecided = { round: number; ref: string };
+export type ChampionshipFile = { year: number; rounds: ChampRound[]; drivers: ChampEntry[]; constructors: ChampEntry[] | null;
+  /** From 1991 on; null before, or while the title is open. */
+  decided: { drivers: ChampDecided | null; constructors: ChampDecided | null } };
 export type ChampionshipIndex = { seasons: { year: number; hasConstructors: boolean }[] };
 export type ForecastTeam = { constructorId: number; constructorRef: string; team: string;
   formMs: number; nudgeMs: number; lowMs: number; highMs: number; actualMs: number | null };
