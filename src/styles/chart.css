@@ -69,3 +69,5 @@
 .fc-meter { display: inline-block; width: 48px; height: 6px; margin-left: 0.4rem; background: var(--line); border-radius: 3px; vertical-align: middle; overflow: hidden; }
 .fc-meter > span { display: block; height: 100%; background: var(--fg); opacity: 0.6; }
 @media (max-width: 520px) { .fc-meter, .fc-chances .muted { display: none; } }
+.chart .decided-mark { stroke: var(--fg); stroke-dasharray: 4 3; pointer-events: none; }
+.chart .decided-label { fill: var(--fg); font-size: 12px; font-weight: 600; pointer-events: none; }

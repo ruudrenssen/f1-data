@@ -13,7 +13,12 @@ import '../styles/chart.css';
   </div>
   <div class="chips" id="entries" aria-label="Shown in the chart"></div>
   <div class="chart" id="chart"></div>
-  <p class="muted">Official standings after each round, sprint points included. Before 1991 only a driver's best results counted, so a total can stay flat after a points finish. Rounds not run yet are left empty. Dashed lines are the second driver of a team.</p>
+  <div class="scrub">
+    <button type="button" id="play" aria-label="Play">▶</button>
+    <input type="range" id="round" min="0" max="0" step="1" value="0" aria-label="Round" />
+    <span id="round-label"></span>
+  </div>
+  <p class="muted">Drag the slider or press play to replay the season. The flag marks the round the title could no longer be lost (from 1991). Official standings after each round, sprint points included. Before 1991 only a driver's best results counted, so a total can stay flat after a points finish. Rounds not run yet are left empty. Dashed lines are the second driver of a team.</p>
 </Base>
 
 <style>
@@ -22,21 +27,30 @@ import '../styles/chart.css';
   .toggle button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
   .toggle button:disabled { opacity: 0.4; cursor: not-allowed; }
   .chart :global(.x-axis .not-run text) { fill: var(--muted); }
+  .scrub { display: flex; align-items: center; gap: 0.75rem; margin: 0.5rem 0 1rem; }
+  .scrub input { flex: 1; min-width: 0; accent-color: var(--fg); }
+  .scrub button { font: inherit; min-height: var(--control-h); min-width: var(--control-h); border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--card); color: var(--fg); cursor: pointer; }
+  #round-label { min-width: 9.5rem; font-variant-numeric: tabular-nums; }
+  @media (max-width: 480px) { .scrub { flex-wrap: wrap; } #round-label { min-width: 0; flex-basis: 100%; } }
   .chart :global(.champ-label) { font-size: 12px; font-weight: 600; pointer-events: none; }
 </style>
 
 <script>
   import { fetchChampionship, fetchChampionshipIndex } from '../lib/data';
-  import { championshipParams, parseChampionshipSelection, pickEntries, type ChampMode } from '../lib/selection';
-  import { renderChampionship } from '../charts/championship';
+  import { championshipParams, lastRunRound, parseChampionshipRound, parseChampionshipSelection, pickEntries, type ChampMode } from '../lib/selection';
+  import { renderChampionship, shortRaceName } from '../charts/championship';
   import { assignTeamColors } from '../lib/teamColors';
   import type { ChampEntry, ChampionshipFile, ChampionshipIndex } from '../lib/types';
 
+  const PLAY_STEP_MS = 1000;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const seasonSel = $<HTMLSelectElement>('season');
   const modeBtns: Record<ChampMode, HTMLButtonElement> = { drivers: $('mode-drivers'), constructors: $('mode-constructors') };
   const chips = $<HTMLDivElement>('entries');
   const chart = $<HTMLDivElement>('chart');
+  const slider = $<HTMLInputElement>('round');
+  const playBtn = $<HTMLButtonElement>('play');
+  const roundLabel = $<HTMLSpanElement>('round-label');
 
   let index: ChampionshipIndex;
   let file: ChampionshipFile | null = null;
@@ -44,12 +58,16 @@ import '../styles/chart.css';
   let shown: string[] = [];
   let colors = new Map<string, string>();
   let loading = 0;
+  let upTo = 0;
+  let timer: number | undefined;
 
   const fail = (msg: string) => { chips.replaceChildren(); chart.innerHTML = `<p class="error">${msg}</p>`; };
   const entries = (): ChampEntry[] => (mode === 'constructors' ? file?.constructors : file?.drivers) ?? [];
 
   function updateUrl() {
-    if (file) history.replaceState(null, '', `?${championshipParams(file.year, mode, shown)}`);
+    if (!file) return;
+    const round = upTo === lastRunRound(file.rounds) ? undefined : file.rounds[upTo].round;
+    history.replaceState(null, '', `?${championshipParams(file.year, mode, shown, round)}`);
   }
 
   function drawModes() {
@@ -85,7 +103,36 @@ import '../styles/chart.css';
     if (!file) return;
     const visible = entries().filter((e) => shown.includes(e.ref));
     if (!visible.length) { chart.innerHTML = `<p class="muted">Pick one or more ${mode === 'drivers' ? 'drivers' : 'teams'}.</p>`; return; }
-    renderChampionship(chart, file, visible, colors);
+    const decided = file.decided[mode];
+    const championLabel = decided ? entries().find((e) => e.ref === decided.ref)?.label ?? null : null;
+    renderChampionship(chart, file, visible, colors, { upTo, decided, championLabel });
+  }
+
+  function drawSlider() {
+    if (!file) return;
+    slider.max = String(lastRunRound(file.rounds));
+    slider.value = String(upTo);
+    const r = file.rounds[upTo];
+    roundLabel.textContent = `Round ${r.round} · ${shortRaceName(r.name)}`;
+  }
+
+  function setRound(i: number) { upTo = i; drawSlider(); draw(); updateUrl(); }
+
+  function stop() {
+    clearInterval(timer); timer = undefined;
+    playBtn.textContent = '▶'; playBtn.setAttribute('aria-label', 'Play');
+  }
+
+  function play() {
+    if (!file) return;
+    const last = lastRunRound(file.rounds);
+    if (upTo >= last) setRound(0);
+    playBtn.textContent = '⏸'; playBtn.setAttribute('aria-label', 'Pause');
+    timer = window.setInterval(() => {
+      if (!file || upTo >= lastRunRound(file.rounds)) return stop();
+      setRound(upTo + 1);
+      if (upTo >= lastRunRound(file.rounds)) stop();
+    }, PLAY_STEP_MS);
   }
 
   function setMode(m: ChampMode) {
@@ -95,7 +142,8 @@ import '../styles/chart.css';
     drawModes(); drawChips(); draw(); updateUrl();
   }
 
-  async function loadSeason(year: number, keep: string[]) {
+  async function loadSeason(year: number, keep: string[], keepRound?: (f: ChampionshipFile) => number) {
+    stop();
     const ticket = ++loading;
     let f: ChampionshipFile;
     try { f = await fetchChampionship(year); } catch { if (ticket === loading) { file = null; fail("Couldn't load data for this season."); } return; }
@@ -104,7 +152,8 @@ import '../styles/chart.css';
     if (mode === 'constructors' && !file.constructors) mode = 'drivers';
     colors = assignTeamColors(file.drivers.map((e) => e.constructorRef).concat(file.constructors?.map((e) => e.ref) ?? []));
     shown = pickEntries(keep, entries());
-    drawModes(); drawChips(); draw(); updateUrl();
+    upTo = keepRound ? keepRound(file) : lastRunRound(file.rounds);
+    drawModes(); drawChips(); drawSlider(); draw(); updateUrl();
   }
 
   async function init() {
@@ -113,9 +162,12 @@ import '../styles/chart.css';
     seasonSel.replaceChildren(...[...index.seasons].reverse().map((s) => new Option(String(s.year), String(s.year), false, s.year === sel.season)));
     mode = sel.mode;
     drawModes();
-    await loadSeason(sel.season, sel.show);
+    const params = new URLSearchParams(location.search);
+    await loadSeason(sel.season, sel.show, (f) => parseChampionshipRound(params, f.rounds));
 
     seasonSel.addEventListener('change', () => { drawModes(); loadSeason(Number(seasonSel.value), shown); });
+    slider.addEventListener('input', () => { stop(); setRound(Number(slider.value)); });
+    playBtn.addEventListener('click', () => (timer ? stop() : play()));
     modeBtns.drivers.addEventListener('click', () => setMode('drivers'));
     modeBtns.constructors.addEventListener('click', () => setMode('constructors'));
     let t: number | undefined;

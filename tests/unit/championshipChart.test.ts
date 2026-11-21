@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { maxPoints, shortRaceName, spreadLabels } from '../../src/charts/championship';
+import { endLabel, maxPoints, shortRaceName, spreadLabels } from '../../src/charts/championship';
 import type { ChampEntry } from '../../src/lib/types';
 
 const e = (points: (number | null)[]) => ({ ref: 'x', label: 'X', name: 'X', constructorRef: 'x', team: 'X', dashed: false, points, positions: points.map(() => null) }) as ChampEntry;
 
 describe('championship chart helpers', () => {
+  it('labels a line end with points and position', () => expect(endLabel({ ...e([0, 25, 43]), positions: [null, 1, 2] }, 2)).toBe('X 43 · P2'));
+  it('leaves out a missing position', () => expect(endLabel(e([0, 25]), 1)).toBe('X 25'));
   it('shortens race names', () => { expect(shortRaceName('Abu Dhabi Grand Prix')).toBe('Abu Dhabi'); expect(shortRaceName('Indianapolis 500')).toBe('Indianapolis 500'); });
   it('shortens long names to fit under the axis', () => expect(shortRaceName('Bahrain Grand Prix in Malaysia')).toBe('Bahrain GP in Malaysia'));
   it('takes the max over visible entries only', () => expect(maxPoints([e([0, 10, null]), e([0, 4, null])])).toBe(10));
