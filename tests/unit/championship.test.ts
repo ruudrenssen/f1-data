@@ -25,6 +25,13 @@ describe('championship files from the real data', () => {
     expect(s.drivers[0].points.slice(20)).toEqual([null, null, null]);
     expect(s.drivers[0].points[19]).toBe(390);
   });
+  it('2021 drivers decided at the last round (Abu Dhabi)', () => expect(f(2021).decided.drivers).toEqual({ round: 21, ref: 'max_verstappen' }));
+  it('2014 double points: decided at Abu Dhabi, not before', () => expect(f(2014).decided.drivers).toEqual({ round: 18, ref: 'hamilton' }));
+  it('2020 Hamilton decided in Turkey', () => expect(f(2020).decided.drivers).toEqual({ round: 13, ref: 'hamilton' }));
+  it('2023 Verstappen decided in Qatar', () => expect(f(2023).decided.drivers).toEqual({ round: 16, ref: 'max_verstappen' }));
+  it('2023 Red Bull constructors decided in Japan', () => expect(f(2023).decided.constructors).toEqual({ round: 15, ref: 'red_bull' }));
+  it('2026 drivers already decided in Mexico City', () => expect(f(2026).decided.drivers).toEqual({ round: 18, ref: 'antonelli' }));
+  it('no marker before 1991', () => expect(f(1990).decided).toEqual({ drivers: null, constructors: null }));
   it('has no constructors before 1958', () => { expect(f(1957).constructors).toBeNull(); expect(f(1958).constructors).not.toBeNull(); });
   it('colours a driver by their latest team', () => expect(f(2019).drivers.find((e) => e.ref === 'gasly')!.constructorRef).toBe('toro_rosso'));
   it('dashes exactly one driver of a two-driver team', () => {
