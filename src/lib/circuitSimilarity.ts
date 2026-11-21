@@ -1,4 +1,7 @@
 import { median } from './stats';
+import { parseQualiTime } from './format';
+
+export { parseQualiTime };
 import { num } from './csv';
 import { teamRatios } from './pace';
 import type { Tables } from './raceData';
@@ -110,12 +113,6 @@ export const PERIODS: { id: string; label: string; from: number; to: number }[] 
   { id: '2022', label: 'Ground-effect era, 2022–2025', from: 2022, to: LAST_SEASON },
 ];
 const FIRST_SEASON = Math.min(...PERIODS.map((p) => p.from));
-
-/** "1:26.572" → 86572 ms; missing → null. */
-export function parseQualiTime(s: string | null): number | null {
-  const m = s?.match(/^(\d+):(\d+(?:\.\d+)?)$/);
-  return m ? Math.round((Number(m[1]) * 60 + Number(m[2])) * 1000) : null;
-}
 
 const inRange = (year: number) => year >= FIRST_SEASON && year <= LAST_SEASON;
 
