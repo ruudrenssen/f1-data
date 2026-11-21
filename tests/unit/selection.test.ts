@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { defaultForecastRound, parseForecastRace, parseForecastSeason, parseForecastTab, carryDrivers, championshipParams, parseChampionshipSelection, pickEntries, circuitParams, parseCircuitSelection, carryReference, parseGap, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference } from '../../src/lib/selection';
+import { defaultForecastRound, parseForecastRace, parseForecastSeason, parseForecastTab, carryDrivers, championshipParams, lastRunRound, parseChampionshipRound, parseChampionshipSelection, pickEntries, circuitParams, parseCircuitSelection, carryReference, parseGap, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference } from '../../src/lib/selection';
 import type { ForecastFile, ChampEntry, ChampionshipIndex, CircuitsFile, Driver, IndexFile, RaceFile } from '../../src/lib/types';
 
 const meta = (raceId: number, year: number, round: number) => ({ raceId, year, round, name: `R${raceId}`, date: '' });
@@ -135,6 +135,14 @@ describe('championship selection', () => {
   it('keeps known refs in standings order', () => expect(pickEntries(['d', 'nobody', 'b'], entries)).toEqual(['b', 'd']));
   it('defaults to the top 3', () => expect(pickEntries(['nobody'], entries)).toEqual(['a', 'b', 'c']));
   it('writes the URL', () => expect(championshipParams(2021, 'drivers', ['a', 'b']).toString()).toBe('season=2021&mode=drivers&show=a%2Cb'));
+  const rounds = [1, 2, 3, 4].map((round, i) => ({ round, done: i < 3 }));
+  it('finds the last run round', () => expect(lastRunRound(rounds)).toBe(2));
+  it('round defaults to the last run round', () => expect(parseChampionshipRound(new URLSearchParams(''), rounds)).toBe(2));
+  it('reads a run round', () => expect(parseChampionshipRound(new URLSearchParams('round=1'), rounds)).toBe(0));
+  it('ignores unrun, unknown and junk rounds', () => {
+    for (const q of ['round=4', 'round=99', 'round=x', 'round=0']) expect(parseChampionshipRound(new URLSearchParams(q), rounds)).toBe(2);
+  });
+  it('writes the round when given', () => expect(championshipParams(2021, 'drivers', ['a'], 5).toString()).toBe('season=2021&mode=drivers&show=a&round=5'));
 });
 
 describe('forecast selection', () => {
