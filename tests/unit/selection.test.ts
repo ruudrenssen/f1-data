@@ -174,10 +174,13 @@ describe('qualifying selection', () => {
   it('reads known values', () =>
     expect(parseQualifyingSelection(new URLSearchParams('season=2025&tab=season&mode=teams&race=1150'), idx)).toEqual({ season: 2025, tab: 'season', race: 1150, mode: 'teams' }));
   it('picks the race, or the last one when unknown', () => {
-    const file = { races: [{ raceId: 1 }, { raceId: 2 }] as QualiRace[] };
+    const timed = (raceId: number, bestMs: number | null) => ({ raceId, rows: [{ bestMs }] }) as QualiRace;
+    const file = { races: [timed(1, 80000), timed(2, 81000), timed(3, null)] };
     expect(pickQualiRace(1, file)).toBe(1);
+    expect(pickQualiRace(3, file)).toBe(3);
     expect(pickQualiRace(999999, file)).toBe(2);
     expect(pickQualiRace(null, file)).toBe(2);
+    expect(pickQualiRace(null, { races: [timed(3, null)] })).toBe(3);
   });
   it('puts race on the race tab and mode on the season tab', () => {
     expect(qualifyingParams({ season: 2025, tab: 'race', raceId: 1150, mode: 'teams' }).toString()).toBe('season=2025&tab=race&race=1150');

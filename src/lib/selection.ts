@@ -155,9 +155,10 @@ export function parseQualifyingSelection(params: URLSearchParams, index: QualiIn
   return { season, tab, race: int(params.get('race')), mode };
 }
 
-/** The race if the season has it, else the season's last race with qualifying data. */
+/** The race if the season has it, else the season's last race with lap times (some rows have positions only), else its last race. */
 export function pickQualiRace(race: number | null, file: Pick<QualiFile, 'races'>): number {
-  return file.races.some((r) => r.raceId === race) ? race! : file.races.at(-1)!.raceId;
+  if (file.races.some((r) => r.raceId === race)) return race!;
+  return (file.races.findLast((r) => r.rows.some((x) => x.bestMs != null)) ?? file.races.at(-1)!).raceId;
 }
 
 /** The race only matters on the race tab, the mode only on the season tab. */

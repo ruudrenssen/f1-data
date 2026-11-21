@@ -1,0 +1,152 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/chart.css';
+---
+<Base title="Qualifying">
+  <h1>Qualifying</h1>
+  <div class="controls">
+    <label>Season <select id="season"></select></label>
+    <label id="race-label">GP <select id="race"></select></label>
+    <div class="toggle" role="group" aria-label="Drivers or teams" id="mode" hidden>
+      <button type="button" id="mode-drivers" aria-pressed="true">Drivers</button>
+      <button type="button" id="mode-teams" aria-pressed="false">Teams</button>
+    </div>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Qualifying">
+    <button type="button" role="tab" id="tab-race" aria-controls="panel-race" aria-selected="true">Race</button>
+    <button type="button" role="tab" id="tab-season" aria-controls="panel-season" aria-selected="false">Season</button>
+  </div>
+  <p class="muted" id="coverage" hidden></p>
+  <p class="warning" id="warning" hidden></p>
+  <section id="panel-race" role="tabpanel" aria-labelledby="tab-race">
+    <p class="muted" id="notimes" hidden>The data has the qualifying order for this GP but no lap times.</p>
+    <p class="legend muted">Gap to the fastest lap anyone set in qualifying · places gained (▲) or lost (▼) by the finish</p>
+    <div class="chart" id="chart"></div>
+  </section>
+  <section id="panel-season" role="tabpanel" aria-labelledby="tab-season" hidden>
+    <h2>Gap to the fastest lap</h2>
+    <p class="legend muted">Median per race, in ms on a 90 s lap. Faded: in fewer than a third of the races.</p>
+    <div class="chart" id="chart-gap"></div>
+    <h2>Places gained per race</h2>
+    <p class="legend muted">Qualifying position minus finishing position, averaged over the races they finished.</p>
+    <div class="chart" id="chart-gained"></div>
+  </section>
+  <p class="muted">Gaps are to the fastest lap anyone set in any qualifying session, so a driver whose best lap came in Q1 or Q2 is compared on that lap. Places gained count from the official qualifying result, not the starting grid, so grid penalties show up as gains. A team's gap is its faster car.</p>
+</Base>
+
+<style>
+  .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--line); margin: 0.75rem 0; }
+  .tabs button { font: inherit; font-size: 0.95rem; min-height: var(--control-h); padding: 0 1rem; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); cursor: pointer; }
+  .tabs button[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--accent); }
+  .toggle { display: inline-flex; min-height: var(--control-h); border: 1px solid var(--line); border-radius: var(--control-radius); overflow: hidden; }
+  .toggle[hidden], [hidden] { display: none !important; }
+  .toggle button { font: inherit; font-size: 0.95rem; padding: 0 1rem; border: 0; background: var(--card); color: var(--fg); cursor: pointer; }
+  .toggle button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .legend { font-size: 0.85rem; margin: 0 0 0.5rem; }
+  .warning { border-left: 3px solid var(--accent); padding: 0.4rem 0.75rem; background: var(--card); }
+  h2 { font-size: 1.15rem; margin: 1.25rem 0 0.25rem; }
+  .chart { min-height: 120px; }
+</style>
+
+<script>
+  import { fetchQualifying, fetchQualifyingIndex } from '../lib/data';
+  import { parseQualifyingSelection, pickQualiRace, qualifyingParams, type QualiMode, type QualiTab } from '../lib/selection';
+  import { renderQualiRace } from '../charts/qualiRace';
+  import { renderQualiSeason } from '../charts/qualiSeason';
+  import { assignTeamColors } from '../lib/teamColors';
+  import type { QualiFile, QualiIndex } from '../lib/types';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const seasonSel = $<HTMLSelectElement>('season');
+  const raceSel = $<HTMLSelectElement>('race');
+  const raceLabel = $<HTMLLabelElement>('race-label');
+  const modeGroup = $<HTMLDivElement>('mode');
+  const modeBtns: Record<QualiMode, HTMLButtonElement> = { drivers: $('mode-drivers'), teams: $('mode-teams') };
+  const tabs: Record<QualiTab, HTMLButtonElement> = { race: $('tab-race'), season: $('tab-season') };
+  const panels: Record<QualiTab, HTMLElement> = { race: $('panel-race'), season: $('panel-season') };
+  const chart = $<HTMLDivElement>('chart');
+  const chartGap = $<HTMLDivElement>('chart-gap');
+  const chartGained = $<HTMLDivElement>('chart-gained');
+  const coverage = $<HTMLParagraphElement>('coverage');
+  const warning = $<HTMLParagraphElement>('warning');
+  const noTimes = $<HTMLParagraphElement>('notimes');
+
+  let index: QualiIndex;
+  let file: QualiFile | null = null;
+  let tab: QualiTab = 'race';
+  let mode: QualiMode = 'drivers';
+  let colors = new Map<string, string>();
+  let loading = 0;
+
+  const fail = (msg: string) => { chart.innerHTML = `<p class="error">${msg}</p>`; chartGap.replaceChildren(); chartGained.replaceChildren(); };
+
+  function updateUrl() {
+    if (file) history.replaceState(null, '', `?${qualifyingParams({ season: file.year, tab, raceId: Number(raceSel.value) || null, mode })}`);
+  }
+
+  function drawControls() {
+    for (const [t, b] of Object.entries(tabs) as [QualiTab, HTMLButtonElement][]) {
+      b.setAttribute('aria-selected', String(t === tab)); b.tabIndex = t === tab ? 0 : -1; panels[t].hidden = t !== tab;
+    }
+    raceLabel.hidden = tab !== 'race';
+    modeGroup.hidden = tab !== 'season';
+    for (const [m, b] of Object.entries(modeBtns)) b.setAttribute('aria-pressed', String(m === mode));
+  }
+
+  function draw() {
+    if (!file) return;
+    const n = file.races.length;
+    coverage.hidden = n >= file.totalRaces;
+    coverage.textContent = `Qualifying data for ${n} of ${file.totalRaces} races.`;
+    warning.hidden = !(file.thin && tab === 'season');
+    warning.textContent = `Only ${n} of ${file.totalRaces} races have qualifying data, so this ranking says little.`;
+    if (tab === 'race') {
+      const race = file.races.find((r) => r.raceId === Number(raceSel.value));
+      if (!race) return fail("Couldn't load data for this GP.");
+      noTimes.hidden = race.rows.some((r) => r.bestMs != null);
+      renderQualiRace(chart, race, colors);
+    } else {
+      const entries = mode === 'drivers' ? file.drivers : file.teams;
+      renderQualiSeason(chartGap, entries, 'gap', colors);
+      renderQualiSeason(chartGained, entries, 'gained', colors);
+    }
+  }
+
+  async function loadSeason(year: number, race: number | null) {
+    const ticket = ++loading;
+    let f: QualiFile;
+    try { f = await fetchQualifying(year); } catch { if (ticket === loading) { file = null; fail("Couldn't load data for this season."); } return; }
+    if (ticket !== loading) return; // a newer season was picked meanwhile
+    file = f;
+    colors = assignTeamColors(f.races.flatMap((r) => r.rows.map((x) => x.constructorRef)));
+    const selected = pickQualiRace(race, f);
+    raceSel.replaceChildren(...f.races.map((r) => new Option(`${r.round}. ${r.name}`, String(r.raceId), false, r.raceId === selected)));
+    draw(); updateUrl();
+  }
+
+  async function init() {
+    try { index = await fetchQualifyingIndex(); } catch { return fail("Couldn't load the season list."); }
+    const sel = parseQualifyingSelection(new URLSearchParams(location.search), index);
+    tab = sel.tab; mode = sel.mode;
+    seasonSel.replaceChildren(...[...index.seasons].reverse().map((s) => new Option(String(s.year), String(s.year), false, s.year === sel.season)));
+    drawControls();
+    await loadSeason(sel.season, sel.race);
+
+    seasonSel.addEventListener('change', () => loadSeason(Number(seasonSel.value), null));
+    raceSel.addEventListener('change', () => { draw(); updateUrl(); });
+    for (const [m, b] of Object.entries(modeBtns) as [QualiMode, HTMLButtonElement][]) {
+      b.addEventListener('click', () => { mode = m; drawControls(); draw(); updateUrl(); });
+    }
+    const order: QualiTab[] = ['race', 'season'];
+    for (const [t, b] of Object.entries(tabs) as [QualiTab, HTMLButtonElement][]) {
+      b.addEventListener('click', () => { tab = t; drawControls(); draw(); updateUrl(); });
+      b.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        tab = order[(order.indexOf(t) + 1) % 2]; drawControls(); draw(); updateUrl(); tabs[tab].focus();
+      });
+    }
+    let timer: number | undefined;
+    addEventListener('resize', () => { clearTimeout(timer); timer = window.setTimeout(draw, 150); });
+  }
+  init();
+</script>
