@@ -1,6 +1,6 @@
 # Qualifying page — design
 
-Status: for Rudy's review, 2026-11-21.
+Approved by Rudy on 2026-11-21.
 
 ## Intent
 Rudy wants to look at qualifying in three ways:
@@ -74,7 +74,7 @@ One row per driver in qualifying order:
 Drivers | Teams toggle, then two charts, each a ranked list of horizontal bars:
 
 ```
-Average gap to pole (ms on a 90 s lap)
+Average gap to fastest lap (median, ms on a 90 s lap)
 VER  ▇▇ 112
 NOR  ▇▇▇ 168
 ...
@@ -87,7 +87,7 @@ PER        −1.8 ▇▇▇
 ```
 
 **Average gap to pole**
-- Per race: gap as a fraction of the fastest lap (`best / fastest − 1`), so long and short tracks weigh the same. Season value: mean over the races the driver/team took part in. Shown as ms on a 90 s reference lap, like the team progression page.
+- Per race: gap as a fraction of the fastest lap (`best / fastest − 1`), so long and short tracks weigh the same. Season value: **median** over the races the driver/team took part in (Rudy chose median over average on 2026-11-21: wet or red-flagged sessions put single gaps at 12–15 s on a 90 s lap, which would dominate an average). Shown as ms on a 90 s reference lap, like the team progression page.
 - Best on top, worst at the bottom.
 - *Claude's call:* a team's value per race is its **faster car**, so one bad session from the second driver doesn't sink the team.
 - *Claude's call:* drivers or teams in fewer than a third of the season's races with qualifying data (stand-ins, mid-season changes) are drawn faded and sorted to the bottom, below the full-time entries.
