@@ -26,6 +26,8 @@ describe('decidedRound', () => {
     expect(decidedRound([entry('a', [10, 20, 30], [1, 1, 1]), entry('b', [0, 10, 10], [2, 2, 2])], done3, [10, 10, 10])).toEqual({ round: 2, ref: 'a' }));
   it('marks the last round of a finished season tied on points', () =>
     expect(decidedRound([entry('b', [10, 20, 30], [2, 2, 2]), entry('a', [10, 20, 30], [1, 1, 1])], done3, [10, 10, 10])).toEqual({ round: 2, ref: 'a' }));
+  it('measures the lead to P2, not to an excluded entry with more points', () =>
+    expect(decidedRound([entry('a', [10, 20, 30], [1, 1, 1]), entry('x', [15, 25, 35], [3, 3, 3]), entry('b', [0, 0, 5], [2, 2, 2])], done3, [10, 10, 10])).toEqual({ round: 1, ref: 'a' }));
   it('is null while rounds remain and the lead is too small', () =>
     expect(decidedRound([entry('a', [10, 20, null], [1, 1, null]), entry('b', [5, 15, null], [2, 2, null])], mkRounds([true, true, false]), [10, 10, 10])).toBeNull());
 });

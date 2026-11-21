@@ -25,7 +25,9 @@ export function decidedRound(entries: ChampEntry[], rounds: ChampRound[], availa
     if (!rounds[k].done) continue;
     const leader = entries.find((e) => e.positions[k] === 1);
     if (!leader) continue;
-    const second = Math.max(0, ...entries.filter((e) => e !== leader).map((e) => e.points[k] ?? 0));
+    // Measured to P2, not to the most points elsewhere: an excluded team (McLaren 2007) keeps its points below P2.
+    const p2 = entries.find((e) => e.positions[k] === 2);
+    const second = p2 ? (p2.points[k] ?? 0) : Math.max(0, ...entries.filter((e) => e !== leader).map((e) => e.points[k] ?? 0));
     const left = available.slice(k + 1).reduce((a, b) => a + b, 0);
     if ((leader.points[k] ?? 0) - second > left) return { round: k, ref: leader.ref };
   }
