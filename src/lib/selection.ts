@@ -1,4 +1,5 @@
-import type { ChampEntry, Driver, ChampRound, ChampionshipIndex, CircuitsFile, ForecastFile, ForecastIndex, IndexFile, QualiFile, QualiIndex, RaceFile } from './types';
+import type { Measure } from './gridView';
+import type { GridFile, ChampEntry, Driver, ChampRound, ChampionshipIndex, CircuitsFile, ForecastFile, ForecastIndex, IndexFile, QualiFile, QualiIndex, RaceFile } from './types';
 
 const int = (v: string | null) => (v != null && /^\d+$/.test(v) ? Number(v) : null);
 
@@ -178,5 +179,22 @@ export function qualifyingParams(sel: QualiSelection): URLSearchParams {
   const p = new URLSearchParams({ season: String(sel.season), tab: sel.tab });
   if (sel.tab === 'race' && sel.raceId != null) p.set('race', String(sel.raceId));
   if (sel.tab === 'season') p.set('mode', sel.mode);
+  return p;
+}
+
+export type GridSelection = { period: string; measure: Measure; circuit: string | null };
+const GRID_DEFAULT_PERIOD = '2000';
+
+/** Unknown period → since 2000, unknown measure → win; a circuit not listed in the period is dropped. */
+export function parseGridSelection(params: URLSearchParams, file: Pick<GridFile, 'periods'>): GridSelection {
+  const p = file.periods.find((x) => x.id === params.get('period')) ?? file.periods.find((x) => x.id === GRID_DEFAULT_PERIOD) ?? file.periods[0];
+  const measure: Measure = params.get('measure') === 'podium' ? 'podium' : 'win';
+  const ref = params.get('circuit');
+  return { period: p.id, measure, circuit: ref && p.circuits.some((c) => c.ref === ref) ? ref : null };
+}
+
+export function gridParams(sel: GridSelection): URLSearchParams {
+  const p = new URLSearchParams({ period: sel.period, measure: sel.measure });
+  if (sel.circuit) p.set('circuit', sel.circuit);
   return p;
 }

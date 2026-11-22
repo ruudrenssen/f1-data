@@ -209,3 +209,20 @@ describe('eligible drivers', () => {
     expect(carryDrivers([2], race)).toEqual([1, 3]);
   });
 });
+
+describe('parseGridSelection', async () => {
+  const { parseGridSelection, gridParams } = await import('../../src/lib/selection');
+  const c = (ref: string) => ({ ref, name: ref, races: 10, slots: [], furthestWinner: null });
+  const per = (id: string, refs: string[]) => ({ id, label: id, from: 2000, races: 10, overall: [], circuits: refs.map(c) });
+  const file = { periods: [per('all', ['monaco']), per('2000', ['monaco', 'monza']), per('2014', ['monaco'])] };
+  const parse = (q: string) => parseGridSelection(new URLSearchParams(q), file);
+
+  it('defaults to since 2000, win, no circuit', () => expect(parse('')).toEqual({ period: '2000', measure: 'win', circuit: null }));
+  it('keeps a valid selection', () => expect(parse('period=2014&measure=podium&circuit=monaco')).toEqual({ period: '2014', measure: 'podium', circuit: 'monaco' }));
+  it('drops a circuit missing from the period', () => expect(parse('period=all&circuit=monza').circuit).toBeNull());
+  it('unknown period and measure fall back', () => expect(parse('period=1999&measure=x')).toMatchObject({ period: '2000', measure: 'win' }));
+  it('gridParams omits an empty circuit', () => {
+    expect(gridParams({ period: '2000', measure: 'win', circuit: null }).toString()).toBe('period=2000&measure=win');
+    expect(gridParams({ period: 'all', measure: 'podium', circuit: 'monaco' }).toString()).toBe('period=all&measure=podium&circuit=monaco');
+  });
+});
