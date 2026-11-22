@@ -10,3 +10,8 @@ test('home links to circuit similarity', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Circuit similarity' }).first()).toBeVisible();
 });
+
+test('home links to qualifying', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Qualifying' }).first()).toBeVisible();
+});

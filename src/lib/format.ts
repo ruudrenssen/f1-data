@@ -23,3 +23,9 @@ export function formatSeconds(ms: number): string {
 export function formatChance(p: number): string {
   return p < 0.01 ? '<1%' : p > 0.99 ? '>99%' : `${Math.round(p * 100)}%`;
 }
+
+/** "1:26.572" → 86572 ms; missing → null. */
+export function parseQualiTime(s: string | null): number | null {
+  const m = s?.match(/^(\d+):(\d+(?:\.\d+)?)$/);
+  return m ? Math.round((Number(m[1]) * 60 + Number(m[2])) * 1000) : null;
+}

@@ -59,3 +59,31 @@ export type ForecastRound = { raceId: number; round: number; name: string; date:
 export type ForecastAccuracy = { races: number; teamErrorMs: number | null; baselineErrorMs: number | null; winnersRight: number };
 export type ForecastFile = { year: number; rounds: ForecastRound[]; accuracy: ForecastAccuracy };
 export type ForecastIndex = { seasons: number[] };
+export type QualiSession = 1 | 2 | 3;
+export type QualiRow = { driverId: number; code: string; name: string; constructorRef: string; team: string;
+  /** Official qualifying position; null for a driver with a result but no qualifying row. */
+  position: number | null;
+  /** Q1, Q2, Q3 in ms. */
+  times: [number | null, number | null, number | null];
+  bestMs: number | null;
+  /** Best lap minus the fastest lap anyone set in this qualifying (any session); never negative. */
+  gapMs: number | null;
+  lastSession: QualiSession | null;
+  /** Set when lastSession doesn't match the row's place relative to the cuts (deleted times, exclusions). */
+  tag: QualiSession | null;
+  finish: number | null;
+  /** Result status; null when the race has no result yet. */
+  status: string | null;
+  /** Qualifying position minus finishing position, classified finishers only. */
+  gained: number | null };
+/** cuts: positions after which a session cut the field (e.g. [10, 15]); empty before 2006. */
+export type QualiRace = { raceId: number; round: number; name: string; date: string; cuts: number[]; rows: QualiRow[] };
+export type QualiEntry = { ref: string; label: string; constructorRef: string; races: number;
+  /** Median gap to the fastest lap, ms on a 90 s lap. */
+  gapMs: number | null; bestGapMs: number | null; worstGapMs: number | null;
+  finishes: number; gainedAvg: number | null; gainedTotal: number;
+  /** In fewer than a third of the season's races, or the season is thin. */
+  faded: boolean };
+/** thin: fewer than half of the season's races have qualifying data. */
+export type QualiFile = { year: number; totalRaces: number; thin: boolean; races: QualiRace[]; drivers: QualiEntry[]; teams: QualiEntry[] };
+export type QualiIndex = { seasons: { year: number; races: number; totalRaces: number }[] };
