@@ -45,8 +45,10 @@ export type ChampChartOptions = {
 
 /** Running points per entry up to `opts.upTo`, in a frame fixed to the full calendar and the given entries' season-end totals. */
 export function renderChampionship(el: HTMLElement, file: ChampionshipFile, entries: ChampEntry[], colors: Map<string, string>, opts: ChampChartOptions): void {
-  el.replaceChildren();
+  // Measure before clearing: reading layout while the chart is empty shrinks the page, and Safari then
+  // clamps the scroll position, so every slider or play step jumped back up.
   const width = Math.max(320, el.clientWidth);
+  el.replaceChildren();
   const height = Math.min(600, Math.max(360, width * 0.55));
   const innerW = width - margin.left - margin.right;
   const innerH = height - margin.top - margin.bottom;

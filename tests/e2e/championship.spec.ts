@@ -94,3 +94,26 @@ test('changing season stops play and resets the slider', async ({ page }) => {
   await expect(page.locator('#round')).toHaveValue('21');
   await expect(page).not.toHaveURL(/round=/);
 });
+
+// Safari clamps the scroll position whenever layout is read while the chart is empty, so a
+// redraw that measures the page after clearing it makes every play step jump to the top.
+test('redrawing never measures a collapsed page', async ({ page }) => {
+  await page.goto('/championship?season=2021&round=3');
+  await expect(page.locator('.champ-line').first()).toBeVisible();
+  const full = await page.evaluate(() => document.documentElement.scrollHeight);
+  const chartH = await page.evaluate(() => document.getElementById('chart')!.getBoundingClientRect().height);
+  await page.evaluate(() => {
+    const w = window as unknown as { __heights: number[] };
+    w.__heights = [];
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth')!;
+    Object.defineProperty(Element.prototype, 'clientWidth', {
+      configurable: true,
+      get() { w.__heights.push(document.getElementById('chart')!.getBoundingClientRect().height); return desc.get!.call(this); },
+    });
+  });
+  await page.locator('#round').fill('5');
+  const heights = await page.evaluate(() => (window as unknown as { __heights: number[] }).__heights);
+  expect(heights.length).toBeGreaterThan(0);
+  expect(Math.min(...heights)).toBe(chartH);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(full);
+});
