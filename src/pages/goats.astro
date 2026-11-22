@@ -55,12 +55,11 @@ import Base from '../layouts/Base.astro';
 
 <script>
   import { fetchGoats } from '../lib/data';
-  import { renderBoard } from '../charts/goats';
+  import { renderBoard, SHORT } from '../charts/goats';
   import { assignTeamColors } from '../lib/teamColors';
   import type { GoatEntry, GoatsFile } from '../lib/types';
 
   type Board = 'wins' | 'poles' | 'titles' | 'dnfs';
-  const SHORT = 10;
   const expanded: Record<Board, boolean> = { wins: false, poles: false, titles: false, dnfs: false };
   let teams = false;
 
@@ -75,7 +74,7 @@ import Base from '../layouts/Base.astro';
     const unit = b === 'titles' && teams ? 'races' : 'starts';
     renderBoard(section.querySelector<HTMLElement>('.goat-body')!, list, colors, { unit, expanded: expanded[b] });
     const more = section.querySelector<HTMLButtonElement>('.goat-more')!;
-    more.hidden = list.length <= SHORT;
+    more.hidden = list.every((e) => e.rank <= SHORT);
     more.textContent = expanded[b] ? 'Show less' : 'Show more';
     more.setAttribute('aria-expanded', String(expanded[b]));
   }

@@ -7,6 +7,8 @@ const decode = (s: string) => s.replace(/&amp;/g, '&');
 
 /** Rows with these statuses never took the start. */
 const NOT_STARTED = new Set(['Did not qualify', 'Did not prequalify', 'Withdrew']);
+/** positionText W (withdrawn, e.g. failed on the formation lap) and F (failed to qualify, e.g. 107% rule) also mark non-starters. */
+const NOT_STARTED_TEXT = new Set(['W', 'F']);
 /** Started but not a DNF: classified finishes are handled by `isRetirement`, these are rulings. */
 const NOT_DNF = new Set(['Disqualified', 'Excluded']);
 /** From this season qualifying.csv is complete; before it, pole = started from P1. */
@@ -73,7 +75,9 @@ export function buildGoatsFile(t: Tables): GoatsFile {
   const add = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
   for (const r of t.results) {
     const s = status.get(r.statusId!)!;
-    if (NOT_STARTED.has(s)) continue;
+    // A pole sitter who then failed to start still took pole.
+    if (year.get(r.raceId!)! < QUALI_FROM && r.grid === '1') add(poles, `${r.driverId}|${r.raceId}`);
+    if (NOT_STARTED.has(s) || NOT_STARTED_TEXT.has(r.positionText!)) continue;
     const y = year.get(r.raceId!)!;
     career(driverCareers, r.driverId!, r.raceId!, y, r.constructorId!);
     career(teamCareers, r.constructorId!, r.raceId!, y, r.constructorId!);
@@ -82,7 +86,6 @@ export function buildGoatsFile(t: Tables): GoatsFile {
     if (r.positionOrder === '1') e.won = true;
     if (!isRetirement(s) || NOT_DNF.has(s)) e.anyFinishOrOut = true;
     perRace.set(k, e);
-    if (y < QUALI_FROM && r.grid === '1') add(poles, `${r.driverId}|${r.raceId}`);
   }
   for (const q of t.qualifying) if (year.get(q.raceId!)! >= QUALI_FROM && q.position === '1') add(poles, `${q.driverId}|${q.raceId}`);
 

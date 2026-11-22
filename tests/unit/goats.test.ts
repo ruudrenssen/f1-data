@@ -23,8 +23,9 @@ describe('GOATS from the real data', () => {
   it('poles: Hamilton 108, then Schumacher 69 and Senna 65', () => {
     expect(g.poles.slice(0, 3).map((e) => [e.ref, e.value])).toEqual([['hamilton', 108], ['michael_schumacher', 69], ['senna', 65]]);
   });
-  it('dnfs: de Cesaris and Patrese share first with 145', () => {
-    expect(g.dnfs.slice(0, 2).map((e) => [e.ref, e.value, e.rank])).toEqual([['cesaris', 145, 1], ['patrese', 145, 1]]);
+  it('dnfs: de Cesaris leads with 145, non-starters (positionText W/F) are not DNFs', () => {
+    expect(g.dnfs.slice(0, 2).map((e) => [e.ref, e.value, e.rank])).toEqual([['cesaris', 145, 1], ['patrese', 144, 2]]);
+    expect(g.dnfs.find((e) => e.ref === 'barrichello')!.value).toBe(96);
   });
   it('titles stop at the last completed season', () => {
     expect(g.lastCompleteSeason).toBe(2025);

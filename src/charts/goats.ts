@@ -1,10 +1,11 @@
 import type { GoatEntry } from '../lib/types';
 
-const SHORT = 10;
+/** Collapsed boards show ranks up to this, so everyone tied with tenth place stays visible. */
+export const SHORT = 10;
 
 /** One leaderboard as a ranked bar list. Bars are scaled to the board's top value. */
 export function renderBoard(el: HTMLElement, entries: GoatEntry[], colors: Map<string, string>, opts: { unit: string; expanded: boolean }): void {
-  const shown = opts.expanded ? entries : entries.slice(0, SHORT);
+  const shown = opts.expanded ? entries : entries.filter((e) => e.rank <= SHORT);
   const top = entries[0]?.value ?? 1;
   const ol = document.createElement('ol');
   ol.className = 'goat-list';
