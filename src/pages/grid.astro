@@ -1,0 +1,123 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/chart.css';
+---
+<Base title="Grid slot">
+  <h1>What a grid slot is worth</h1>
+  <div class="controls">
+    <label>Period <select id="period"></select></label>
+    <div class="toggle" role="group" aria-label="Measure">
+      <button type="button" id="measure-win" aria-pressed="true">Win</button>
+      <button type="button" id="measure-podium" aria-pressed="false">Podium</button>
+    </div>
+  </div>
+  <p class="error" id="error" hidden>Couldn't load the grid data.</p>
+  <p class="subtitle">How often the car starting from pole goes on to win, per circuit. Pick a circuit to see every slot from P1 to P10.</p>
+  <div class="grid-layout">
+    <div id="ranking" class="ranking"></div>
+    <aside id="grid-panel" class="grid-panel" hidden></aside>
+  </div>
+  <p class="muted legend-line"><span class="key above"></span>Pole clearly matters more here than average <span class="key below"></span>clearly less · grey: within the normal spread · bars: likely range (80%)</p>
+  <p class="muted">Starting slot is the actual grid after penalties. Pit-lane starts are left out. Circuits need at least 8 races in the period to be listed.</p>
+</Base>
+
+<style>
+  .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 0.75rem; }
+  .subtitle { margin: 0 0 0.75rem; color: var(--muted); }
+  .toggle { display: inline-flex; min-height: var(--control-h); border: 1px solid var(--line); border-radius: var(--control-radius); overflow: hidden; }
+  .toggle button { font: inherit; font-size: 0.95rem; padding: 0 1rem; border: 0; background: var(--card); color: var(--fg); cursor: pointer; }
+  .toggle button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .grid-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .grid-layout:has(.grid-panel[hidden]) { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 720px) { .grid-layout { grid-template-columns: minmax(0, 1fr); } }
+  .grid-panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 1rem; min-width: 0; position: sticky; top: 1rem; }
+  .grid-panel[hidden] { display: none; }
+  .ranking { --above: #e10600; --below: #2f7fd8; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.75rem; min-width: 0; }
+  .grid-panel, .legend-line { --above: #e10600; --below: #2f7fd8; --win: #e10600; --podium: #2f7fd8; }
+  .ranking :global(.grid-list) { display: flex; flex-direction: column; }
+  .ranking :global(.grid-head), .ranking :global(.grid-row) { display: grid; grid-template-columns: minmax(5.5rem, 9rem) minmax(0, 1fr); column-gap: 0.75rem; align-items: center; }
+  .ranking :global(.grid-head) { font-size: 0.8rem; color: var(--muted); padding: 0.2rem 0.25rem 0.6rem; }
+  .ranking :global(.grid-head-track) { position: relative; height: 1rem; }
+  .ranking :global(.grid-avg-label) { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .ranking :global(.grid-row) {
+    font: inherit; text-align: left; color: var(--fg); background: none; border: 0; border-radius: 4px; padding: 0.3rem 0.25rem; cursor: pointer;
+    grid-template-areas: 'name track' 'detail detail';
+  }
+  .ranking :global(.grid-row:hover), .ranking :global(.grid-row:focus-visible), .ranking :global(.grid-row[aria-pressed="true"]) { background: var(--bg); }
+  .ranking :global(.grid-row[aria-pressed="true"]) { outline: 1px solid var(--muted); }
+  .ranking :global(.grid-name) { grid-area: name; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .ranking :global(.grid-n) { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .ranking :global(.grid-track) { grid-area: track; position: relative; height: 14px; }
+  .ranking :global(.grid-track::before) { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: var(--line); }
+  .ranking :global(.grid-avg) { position: absolute; top: -4px; bottom: -4px; border-left: 1px dashed var(--muted); }
+  .ranking :global(.grid-range) { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: var(--muted); opacity: 0.35; }
+  .ranking :global(.grid-dot) { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--muted); }
+  .ranking :global(.standout-above .grid-range), .ranking :global(.standout-above .grid-dot) { background: var(--above); opacity: 1; }
+  .ranking :global(.standout-below .grid-range), .ranking :global(.standout-below .grid-dot) { background: var(--below); opacity: 1; }
+  .ranking :global(.standout-above .grid-range), .ranking :global(.standout-below .grid-range) { opacity: 0.45; }
+  .ranking :global(.grid-detail) { grid-area: detail; font-size: 0.8rem; color: var(--muted); display: none; padding-top: 0.15rem; }
+  .ranking :global(.grid-row:hover .grid-detail), .ranking :global(.grid-row:focus-visible .grid-detail), .ranking :global(.grid-row[aria-pressed="true"] .grid-detail) { display: block; }
+  .grid-panel :global(.panel-head) { font-size: 1.15rem; margin: 0.25rem 0 0.5rem; }
+  .grid-panel :global(.slot-chart) { min-height: 0; padding: 0.25rem; }
+  .grid-panel :global(.slot-line) { fill: none; stroke-width: 2.5; }
+  .grid-panel :global(.slot-line.overall) { stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.8; }
+  .grid-panel :global(.slot-line.win), .grid-panel :global(.slot-whisker.win) { stroke: var(--win); }
+  .grid-panel :global(.slot-line.podium), .grid-panel :global(.slot-whisker.podium) { stroke: var(--podium); }
+  .grid-panel :global(.slot-whisker) { stroke-width: 6; opacity: 0.2; stroke-linecap: round; }
+  .grid-panel :global(.slot-point.win) { fill: var(--win); }
+  .grid-panel :global(.slot-point.podium) { fill: var(--podium); }
+  .grid-panel :global(.slot-point) { stroke: var(--card); stroke-width: 1.5; cursor: default; }
+  .grid-panel :global(.slot-legend) { font-size: 0.8rem; margin: 0.5rem 0 0.25rem; }
+  .grid-panel :global(.slot-furthest) { margin: 0.25rem 0 0; font-weight: 600; }
+  :global(.key) { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 0.3rem 0 0.4rem; vertical-align: -1px; }
+  :global(.key.above), :global(.key.win) { background: var(--above, #e10600); }
+  :global(.key.below), :global(.key.podium) { background: var(--below, #2f7fd8); }
+</style>
+
+<script>
+  import { fetchGrid } from '../lib/data';
+  import { gridParams, parseGridSelection, type GridSelection } from '../lib/selection';
+  import { periodAverage, rankCircuits } from '../lib/gridView';
+  import { drawGridRanking } from '../charts/gridRanking';
+  import { drawGridSlots } from '../charts/gridSlots';
+  import type { GridFile } from '../lib/types';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  async function main() {
+    let file: GridFile;
+    try { file = await fetchGrid(); } catch { $('error').hidden = false; return; }
+    let sel: GridSelection = parseGridSelection(new URLSearchParams(location.search), file);
+    const periodSel = $<HTMLSelectElement>('period');
+    periodSel.replaceChildren(...file.periods.map((p) => new Option(p.label, p.id, false, p.id === sel.period)));
+    const panel = $('grid-panel');
+
+    function update(next: Partial<GridSelection>) {
+      const params = gridParams({ ...sel, ...next });
+      sel = parseGridSelection(params, file);
+      history.replaceState(null, '', `?${gridParams(sel)}`);
+      draw();
+    }
+
+    function draw() {
+      const p = file.periods.find((x) => x.id === sel.period)!;
+      periodSel.value = p.id;
+      for (const m of ['win', 'podium'] as const) $(`measure-${m}`).setAttribute('aria-pressed', String(sel.measure === m));
+      drawGridRanking($('ranking'), rankCircuits(p, sel.measure), periodAverage(p, sel.measure), {
+        measure: sel.measure, selected: sel.circuit,
+        onSelect: (ref) => update({ circuit: ref === sel.circuit ? null : ref }),
+      });
+      const c = sel.circuit ? p.circuits.find((x) => x.ref === sel.circuit) : undefined;
+      panel.hidden = !c;
+      if (c) drawGridSlots(panel, c, p);
+      else panel.replaceChildren();
+    }
+
+    periodSel.addEventListener('change', () => update({ period: periodSel.value }));
+    $('measure-win').addEventListener('click', () => update({ measure: 'win' }));
+    $('measure-podium').addEventListener('click', () => update({ measure: 'podium' }));
+    history.replaceState(null, '', `?${gridParams(sel)}`);
+    draw();
+  }
+  main();
+</script>
