@@ -50,3 +50,27 @@ test('phone width has one column and no horizontal scroll', async ({ page }) => 
   expect(a).toBe(b);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test('range from the URL recounts the boards', async ({ page }) => {
+  await page.goto('/goats?from=1980&to=1989');
+  await expect(page.locator('#from')).toHaveValue('1980');
+  await expect(page.locator('#to')).toHaveValue('1989');
+  await expect(page.locator('[data-board="wins"] .goat-row').first()).toContainText('Alain Prost');
+});
+
+test('changing the range updates boards and URL', async ({ page }) => {
+  await page.goto('/goats');
+  await page.locator('#to').selectOption('1957');
+  await expect(page).toHaveURL(/to=1957/);
+  await expect(page.locator('[data-board="wins"] .goat-row').first()).toContainText('Juan Fangio');
+  await page.locator('#titles-teams').click();
+  await expect(page.getByText('No team titles in this range.')).toBeVisible();
+  await expect(page.locator('[data-board="titles"] .goat-more')).toBeHidden();
+});
+
+test('From after To moves To along', async ({ page }) => {
+  await page.goto('/goats?from=1980&to=1989');
+  await page.locator('#from').selectOption('1995');
+  await expect(page.locator('#to')).toHaveValue('1995');
+  await expect(page).toHaveURL(/from=1995&to=1995/);
+});

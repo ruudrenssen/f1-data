@@ -4,6 +4,10 @@ import Base from '../layouts/Base.astro';
 <Base title="GOATS">
   <h1>GOATS</h1>
   <p class="error" id="error" hidden>Couldn't load the leaderboards.</p>
+  <div class="controls">
+    <label>From <select id="from"></select></label>
+    <label>To <select id="to"></select></label>
+  </div>
   <div class="boards">
     <section class="goat-board" data-board="wins"><h2>Race wins</h2><div class="goat-body"></div><button type="button" class="goat-more">Show more</button></section>
     <section class="goat-board" data-board="poles"><h2>Pole positions</h2><div class="goat-body"></div><button type="button" class="goat-more">Show more</button></section>
@@ -19,7 +23,7 @@ import Base from '../layouts/Base.astro';
     </section>
     <section class="goat-board" data-board="dnfs"><h2>DNFs</h2><div class="goat-body"></div><button type="button" class="goat-more">Show more</button></section>
   </div>
-  <p class="muted" id="note">All seasons since 1950. Poles before 2003 are drivers who started from P1. DNFs count starts that didn't reach the flag, not disqualifications.</p>
+  <p class="muted"><span id="span-note">All seasons since 1950.</span> Poles before 2003 are drivers who started from P1. DNFs count starts that didn't reach the flag, not disqualifications.<span id="titles-note"></span></p>
 </Base>
 
 <style>
@@ -56,46 +60,80 @@ import Base from '../layouts/Base.astro';
 <script>
   import { fetchGoats } from '../lib/data';
   import { renderBoard, SHORT } from '../charts/goats';
+  import { aggregateGoats, parseGoatsRange } from '../lib/goatsRange';
   import { assignTeamColors } from '../lib/teamColors';
-  import type { GoatEntry, GoatsFile } from '../lib/types';
+  import type { GoatBoards, GoatEntry, GoatsFile } from '../lib/types';
 
   type Board = 'wins' | 'poles' | 'titles' | 'dnfs';
+  const BOARDS: Board[] = ['wins', 'poles', 'titles', 'dnfs'];
   const expanded: Record<Board, boolean> = { wins: false, poles: false, titles: false, dnfs: false };
   let teams = false;
+  let boards: GoatBoards;
+  let colors = new Map<string, string>();
 
-  function entries(g: GoatsFile, b: Board): GoatEntry[] {
-    if (b === 'titles') return teams ? g.teamTitles : g.driverTitles;
-    return g[b];
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const fromSel = $<HTMLSelectElement>('from'), toSel = $<HTMLSelectElement>('to');
+
+  function entries(b: Board): GoatEntry[] {
+    if (b === 'titles') return teams ? boards.teamTitles : boards.driverTitles;
+    return boards[b];
   }
 
-  function draw(g: GoatsFile, colors: Map<string, string>, b: Board) {
+  function draw(b: Board) {
     const section = document.querySelector<HTMLElement>(`[data-board="${b}"]`)!;
-    const list = entries(g, b);
-    const unit = b === 'titles' && teams ? 'races' : 'starts';
-    renderBoard(section.querySelector<HTMLElement>('.goat-body')!, list, colors, { unit, expanded: expanded[b] });
+    const body = section.querySelector<HTMLElement>('.goat-body')!;
+    const list = entries(b);
+    if (list.length) {
+      renderBoard(body, list, colors, { unit: b === 'titles' && teams ? 'races' : 'starts', expanded: expanded[b] });
+    } else {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = b === 'titles' ? `No ${teams ? 'team' : 'driver'} titles in this range.` : 'Nothing in this range.';
+      body.replaceChildren(p);
+    }
     const more = section.querySelector<HTMLButtonElement>('.goat-more')!;
     more.hidden = list.every((e) => e.rank <= SHORT);
     more.textContent = expanded[b] ? 'Show less' : 'Show more';
     more.setAttribute('aria-expanded', String(expanded[b]));
   }
 
+  function update(g: GoatsFile, from: number, to: number) {
+    fromSel.value = String(from);
+    toSel.value = String(to);
+    const url = new URL(location.href);
+    url.searchParams.delete('from');
+    url.searchParams.delete('to');
+    if (from !== g.firstYear) url.searchParams.set('from', String(from));
+    if (to !== g.lastYear) url.searchParams.set('to', String(to));
+    history.replaceState(null, '', url);
+    boards = aggregateGoats(g, from, to);
+    colors = assignTeamColors(Object.values(boards).flat().map((e) => e.constructorRef));
+    $('span-note').textContent = from === g.firstYear && to === g.lastYear ? `All seasons since ${g.firstYear}.`
+      : from === to ? `The ${from} season.` : `Seasons ${from} to ${to}.`;
+    $('titles-note').textContent = to > g.lastCompleteSeason ? ` Titles up to ${g.lastCompleteSeason}.` : '';
+    for (const b of BOARDS) draw(b);
+  }
+
   async function main() {
     let g: GoatsFile;
-    try { g = await fetchGoats(); } catch { document.getElementById('error')!.hidden = false; return; }
-    const all = [g.wins, g.poles, g.dnfs, g.driverTitles, g.teamTitles].flat().map((e) => e.constructorRef);
-    const colors = assignTeamColors(all);
-    document.getElementById('note')!.textContent += ` Titles up to ${g.lastCompleteSeason}.`;
-    const boards: Board[] = ['wins', 'poles', 'titles', 'dnfs'];
-    for (const b of boards) {
-      draw(g, colors, b);
-      document.querySelector(`[data-board="${b}"] .goat-more`)!.addEventListener('click', () => { expanded[b] = !expanded[b]; draw(g, colors, b); });
+    try { g = await fetchGoats(); } catch { $('error').hidden = false; return; }
+    for (const sel of [fromSel, toSel]) {
+      for (let y = g.firstYear; y <= g.lastYear; y++) sel.add(new Option(String(y), String(y)));
     }
-    const btnD = document.getElementById('titles-drivers')!, btnT = document.getElementById('titles-teams')!;
+    const range = parseGoatsRange(new URLSearchParams(location.search), g);
+    update(g, range.from, range.to);
+    // Moving one end past the other drags the other end along.
+    fromSel.addEventListener('change', () => { const f = Number(fromSel.value); update(g, f, Math.max(f, Number(toSel.value))); });
+    toSel.addEventListener('change', () => { const t = Number(toSel.value); update(g, Math.min(t, Number(fromSel.value)), t); });
+    for (const b of BOARDS) {
+      document.querySelector(`[data-board="${b}"] .goat-more`)!.addEventListener('click', () => { expanded[b] = !expanded[b]; draw(b); });
+    }
+    const btnD = $('titles-drivers'), btnT = $('titles-teams');
     const setTeams = (v: boolean) => {
       teams = v;
       btnD.setAttribute('aria-pressed', String(!v));
       btnT.setAttribute('aria-pressed', String(v));
-      draw(g, colors, 'titles');
+      draw('titles');
     };
     btnD.addEventListener('click', () => setTeams(false));
     btnT.addEventListener('click', () => setTeams(true));

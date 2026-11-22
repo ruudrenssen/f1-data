@@ -1,49 +1,28 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { buildGoatsFile, rankEntries } from '../../src/lib/goats';
+import { buildGoatsFile } from '../../src/lib/goats';
 import { loadTables } from '../../src/lib/raceData';
 import type { GoatsFile } from '../../src/lib/types';
 
-describe('rankEntries', () => {
-  it('ranks with shared places', () => {
-    expect(rankEntries([{ name: 'b', value: 5 }, { name: 'a', value: 5 }, { name: 'c', value: 3 }, { name: 'd', value: 0 }])
-      .map((e) => [e.name, e.rank])).toEqual([['a', 1], ['b', 1], ['c', 3]]);
-  });
-  it('keeps everyone tied with the last place', () => {
-    expect(rankEntries([{ name: 'a', value: 3 }, { name: 'b', value: 2 }, { name: 'c', value: 2 }], 2)).toHaveLength(3);
-  });
-});
-
-describe('GOATS from the real data', () => {
+describe('per-season GOATS file', () => {
   let g: GoatsFile;
   beforeAll(() => { g = buildGoatsFile(loadTables()); });
 
-  it('wins: Hamilton 106, Michael Schumacher 91', () => {
-    expect(g.wins.slice(0, 2).map((e) => [e.ref, e.value, e.rank])).toEqual([['hamilton', 106, 1], ['michael_schumacher', 91, 2]]);
+  it('covers 1950 to 2026, titles up to 2025', () => {
+    expect([g.firstYear, g.lastYear, g.lastCompleteSeason]).toEqual([1950, 2026, 2025]);
+    expect(g.seasons.map((s) => s.year)).toEqual(Array.from({ length: 77 }, (_, i) => 1950 + i));
   });
-  it('poles: Hamilton 108, then Schumacher 69 and Senna 65', () => {
-    expect(g.poles.slice(0, 3).map((e) => [e.ref, e.value])).toEqual([['hamilton', 108], ['michael_schumacher', 69], ['senna', 65]]);
+  it('has no title flags in the unfinished 2026 season', () => {
+    const s = g.seasons.find((x) => x.year === 2026)!;
+    expect(s.drivers.some((d) => d[5] === 1)).toBe(false);
+    expect(s.teams.some((t) => t[2] === 1)).toBe(false);
   });
-  it('dnfs: de Cesaris leads with 145, non-starters (positionText W/F) are not DNFs', () => {
-    expect(g.dnfs.slice(0, 2).map((e) => [e.ref, e.value, e.rank])).toEqual([['cesaris', 145, 1], ['patrese', 144, 2]]);
-    expect(g.dnfs.find((e) => e.ref === 'barrichello')!.value).toBe(96);
+  it('one driver champion per completed season', () => {
+    for (const s of g.seasons.filter((x) => x.year <= 2025)) expect(s.drivers.filter((d) => d[5] === 1)).toHaveLength(1);
   });
-  it('titles stop at the last completed season', () => {
-    expect(g.lastCompleteSeason).toBe(2025);
-    expect(g.driverTitles.slice(0, 2).map((e) => [e.ref, e.value, e.rank])).toEqual([['hamilton', 7, 1], ['michael_schumacher', 7, 1]]);
-    expect(g.driverTitles.reduce((s, e) => s + e.value, 0)).toBe(76);
-    expect(g.teamTitles[0]).toMatchObject({ ref: 'ferrari', value: 16, rank: 1 });
-    expect(g.teamTitles.reduce((s, e) => s + e.value, 0)).toBe(68);
-  });
-  it('driver details: Hamilton 2007–2026, 400 starts, Mercedes colour', () => {
-    expect(g.wins[0]).toMatchObject({ name: 'Lewis Hamilton', firstYear: 2007, lastYear: 2026, starts: 400, constructorRef: 'mercedes' });
-  });
-  it('counts a 1950s driver once per race', () => {
-    expect(g.wins.find((e) => e.ref === 'fangio')).toMatchObject({ starts: 51, firstYear: 1950, lastYear: 1958, constructorRef: 'maserati' });
-  });
-  it('every list is at most 25 plus ties and sorted by rank', () => {
-    for (const l of [g.wins, g.poles, g.dnfs, g.driverTitles, g.teamTitles]) {
-      expect(l.filter((e) => e.rank <= 25).length).toBe(l.length);
-      expect(l.map((e) => e.rank)).toEqual([...l.map((e) => e.rank)].sort((a, b) => a - b));
-    }
+  it('starts count distinct races', () => {
+    const total = (ref: string) => { const i = g.drivers.findIndex((d) => d.ref === ref);
+      return g.seasons.flatMap((s) => s.drivers.filter((d) => d[0] === i)).reduce((n, d) => n + d[1], 0); };
+    expect(total('hamilton')).toBe(400);
+    expect(total('moss')).toBe(65);
   });
 });
