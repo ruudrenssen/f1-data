@@ -12,11 +12,11 @@ export function formatAvg(v: number): string {
   return r === 0 ? '0.0' : `${r > 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}`;
 }
 
-/** Gap: the file's order (best first, faded last). Gained: biggest gain first, faded last. Entries without a value are left out. */
+/** Gap: the file's order (best first, faded last). Gained: lowest (biggest loss) first, faded last. Entries without a value are left out. */
 export function seasonOrder(entries: QualiEntry[], metric: QualiMetric): QualiEntry[] {
   if (metric === 'gap') return entries.filter((e) => e.gapMs != null);
   return entries.filter((e) => e.gainedAvg != null)
-    .sort((a, b) => Number(a.faded) - Number(b.faded) || b.gainedAvg! - a.gainedAvg!);
+    .sort((a, b) => Number(a.faded) - Number(b.faded) || a.gainedAvg! - b.gainedAvg!);
 }
 
 /** `colors` maps constructorRef → colour (see assignTeamColors). */
