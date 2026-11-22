@@ -163,14 +163,23 @@ export type ForecastTeaser = { year: number; round: number; raceId: number; circ
 
 /** The next unraced round of the latest forecast season, else its last round. ms = expected pace vs the field (negative = faster). */
 export function forecastTeaser(files: ForecastFile[]): ForecastTeaser | null {
-  const f = [...files].sort((a, b) => b.year - a.year)[0];
-  if (!f || !f.rounds.length) return null;
-  const next = f.rounds.find((r) => !r.done);
-  const r = next ?? f.rounds.at(-1)!;
-  if (!r.teams.length) return null;
+  const sorted = [...files].sort((a, b) => b.year - a.year);
+  const usable = (r: ForecastFile['rounds'][number]) => r.teams.length >= 2;
+  // The next unraced round with team pace; early in a season it has none yet, so fall back to the latest forecast that has.
+  let f = sorted[0];
+  let r = f?.rounds.find((x) => !x.done);
+  let upcoming = !!r && usable(r);
+  if (!upcoming) {
+    r = undefined;
+    for (const file of sorted) {
+      const last = [...file.rounds].reverse().find((x) => usable(x) && x.done) ?? [...file.rounds].reverse().find(usable);
+      if (last) { f = file; r = last; break; }
+    }
+  }
+  if (!f || !r) return null;
   const fav = [...r.drivers].filter((d) => d.chances).sort((a, b) => b.chances!.win - a.chances!.win)[0];
   return {
-    year: f.year, round: r.round, raceId: r.raceId, circuit: r.circuit, upcoming: !!next,
+    year: f.year, round: r.round, raceId: r.raceId, circuit: r.circuit, upcoming,
     favourite: { name: fav?.name ?? '', win: fav?.chances?.win ?? 0 },
     rows: r.teams
       .map((t) => ({ ...bar(t, Math.round(t.formMs + t.nudgeMs)), lowMs: Math.round(t.lowMs), highMs: Math.round(t.highMs) }))

@@ -161,3 +161,15 @@ describe('buildHomeFile hero fallback', () => {
     expect(h.hero[0].raceId).toBe(races.at(-1)!.race.raceId);
   });
 });
+
+describe('forecastTeaser early in a season', () => {
+  it('uses the last forecast with team pace when the next round has none', () => {
+    const last = real.forecasts.at(-1)!;
+    const early = { ...last, year: last.year + 1, rounds: last.rounds.slice(0, 3).map((r) => ({ ...r, done: false, teams: [], drivers: [] })) };
+    const f = forecastTeaser([...real.forecasts, early])!;
+    expect(f).not.toBeNull();
+    expect(f.upcoming).toBe(false);
+    expect(f.year).toBe(last.year);
+    expect(f.rows.length).toBeGreaterThan(1);
+  });
+});
