@@ -57,3 +57,9 @@ test('without JavaScript the first hero race and every chapter show', async ({ b
   await expect(page.getByRole('heading', { level: 1 })).toContainText('seasons.');
   await ctx.close();
 });
+
+test('the hero highlights two cars in two different grays', async ({ page }) => {
+  await page.goto('/');
+  const strokes = await page.locator('[data-hero]:visible path[stroke-width="4"]').evaluateAll((els) => els.map((e) => e.getAttribute('stroke')));
+  expect(strokes.sort()).toEqual(['#8a8a96', '#f1f1f4']);
+});
