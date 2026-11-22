@@ -69,9 +69,12 @@ export function buildRaceFiles(t: Tables): RaceFile[] {
       raceDrivers.push({
         driverId, code, name: `${d.forename} ${d.surname}`, constructorId: num(res.constructorId)!,
         constructorRef: c.constructorRef!, team: c.name!, hasLaps,
+        grid: num(res.grid) ?? 0, started: hasLaps || res.positionText === 'R',
       });
       const status = statuses.get(res.statusId!) ?? '';
       if (hasLaps && isRetirement(status)) retirements.push({ driverId, lap: num(res.laps) ?? laps[driverId].at(-1)!.lap, status });
+      // Took the start but retired before completing lap 1: no lap rows.
+      else if (!hasLaps && res.positionText === 'R') retirements.push({ driverId, lap: 0, status });
     }
 
     const pits: PitStop[] = (pitsByRace.get(race.raceId!) ?? []).map((p) => ({

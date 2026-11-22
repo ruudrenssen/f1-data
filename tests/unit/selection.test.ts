@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { defaultForecastRound, parseForecastRace, parseForecastSeason, parseForecastTab, carryDrivers, championshipParams, lastRunRound, parseChampionshipRound, parseChampionshipSelection, pickEntries, circuitParams, parseCircuitSelection, carryReference, parseGap, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference, parseQualifyingSelection, pickQualiRace, qualifyingParams } from '../../src/lib/selection';
+import { defaultForecastRound, parseForecastRace, parseForecastSeason, parseForecastTab, carryDrivers, championshipParams, lastRunRound, parseChampionshipRound, parseChampionshipSelection, pickEntries, circuitParams, parseCircuitSelection, carryReference, parseGap, parseMode, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference, parseQualifyingSelection, pickQualiRace, qualifyingParams } from '../../src/lib/selection';
 import type { ForecastFile, ChampEntry, ChampionshipIndex, CircuitsFile, Driver, IndexFile, QualiRace, RaceFile } from '../../src/lib/types';
 
 const meta = (raceId: number, year: number, round: number) => ({ raceId, year, round, name: `R${raceId}`, date: '' });
@@ -25,7 +25,7 @@ describe('parseLapSelection', () => {
   });
 });
 
-const d = (driverId: number, code: string, hasLaps = true): Driver => ({ driverId, code, name: code, constructorId: 1, constructorRef: 'x', team: 'X', hasLaps });
+const d = (driverId: number, code: string, hasLaps = true): Driver => ({ driverId, code, name: code, constructorId: 1, constructorRef: 'x', team: 'X', hasLaps, grid: driverId, started: hasLaps });
 const race = { drivers: [d(1, 'VER'), d(2, 'DNS', false), d(3, 'NOR'), d(4, 'LEC')] } as RaceFile;
 
 describe('pickDrivers', () => {
@@ -185,5 +185,27 @@ describe('qualifying selection', () => {
   it('puts race on the race tab and mode on the season tab', () => {
     expect(qualifyingParams({ season: 2025, tab: 'race', raceId: 1150, mode: 'teams' }).toString()).toBe('season=2025&tab=race&race=1150');
     expect(qualifyingParams({ season: 2025, tab: 'season', raceId: 1150, mode: 'teams' }).toString()).toBe('season=2025&tab=season&mode=teams');
+  });
+});
+
+describe('lap chart mode', () => {
+  it('parseMode', () => {
+    expect(parseMode('positions', null)).toBe('positions');
+    expect(parseMode(null, 'off')).toBe('laps');
+    expect(parseMode(null, 'HAM')).toBe('gap');
+    expect(parseMode(null, null)).toBe('gap');
+    expect(parseMode('bogus', 'off')).toBe('laps');
+    expect(parseMode('laps', 'HAM')).toBe('laps');
+    expect(parseMode('gap', 'off')).toBe('gap');
+  });
+});
+
+describe('eligible drivers', () => {
+  const started = (dr: Driver) => dr.started || dr.driverId === 2;
+  it('positions mode can pick a starter without laps', () => {
+    expect(pickDrivers(['DNS'], race)).toEqual([1, 3]);
+    expect(pickDrivers(['DNS'], race, 2, started)).toEqual([2]);
+    expect(carryDrivers([2], race, 2, started)).toEqual([2]);
+    expect(carryDrivers([2], race)).toEqual([1, 3]);
   });
 });
