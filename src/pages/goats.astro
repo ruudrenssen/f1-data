@@ -1,0 +1,105 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="GOATS">
+  <h1>GOATS</h1>
+  <p class="error" id="error" hidden>Couldn't load the leaderboards.</p>
+  <div class="boards">
+    <section class="goat-board" data-board="wins"><h2>Race wins</h2><div class="goat-body"></div><button type="button" class="goat-more">Show more</button></section>
+    <section class="goat-board" data-board="poles"><h2>Pole positions</h2><div class="goat-body"></div><button type="button" class="goat-more">Show more</button></section>
+    <section class="goat-board" data-board="titles">
+      <div class="board-head">
+        <h2>Championships</h2>
+        <div class="toggle" role="group" aria-label="Championships">
+          <button type="button" id="titles-drivers" aria-pressed="true">Drivers</button>
+          <button type="button" id="titles-teams" aria-pressed="false">Teams</button>
+        </div>
+      </div>
+      <div class="goat-body"></div><button type="button" class="goat-more">Show more</button>
+    </section>
+    <section class="goat-board" data-board="dnfs"><h2>DNFs</h2><div class="goat-body"></div><button type="button" class="goat-more">Show more</button></section>
+  </div>
+  <p class="muted" id="note">All seasons since 1950. Poles before 2003 are drivers who started from P1. DNFs count starts that didn't reach the flag, not disqualifications.</p>
+</Base>
+
+<style>
+  .boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  @media (max-width: 720px) { .boards { grid-template-columns: minmax(0, 1fr); } }
+  .goat-board { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 1rem 1rem; min-width: 0; }
+  .goat-board h2 { font-size: 1.15rem; margin: 0.25rem 0 0.75rem; }
+  .board-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
+  .board-head h2 { margin: 0; }
+  .toggle { display: inline-flex; min-height: var(--control-h); border: 1px solid var(--line); border-radius: var(--control-radius); overflow: hidden; }
+  .toggle button { font: inherit; font-size: 0.95rem; padding: 0 1rem; border: 0; background: var(--card); color: var(--fg); cursor: pointer; }
+  .toggle button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .goat-board :global(.goat-list) { list-style: none; margin: 0; padding: 0; }
+  .goat-board :global(.goat-row) {
+    display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; grid-template-areas: 'rank name value' '. track track' '. detail detail';
+    column-gap: 0.5rem; row-gap: 0.2rem; padding: 0.35rem 0.25rem; border-radius: 4px; font-variant-numeric: tabular-nums; cursor: default; outline-offset: 0;
+  }
+  .goat-board :global(.goat-row:hover), .goat-board :global(.goat-row:focus) { background: var(--bg); }
+  .goat-board :global(.goat-rank) { grid-area: rank; color: var(--muted); text-align: right; }
+  .goat-board :global(.goat-name) { grid-area: name; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .goat-board :global(.goat-value) { grid-area: value; font-weight: 700; }
+  .goat-board :global(.goat-track) { grid-area: track; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .goat-board :global(.goat-bar) { display: block; height: 100%; border-radius: 4px; }
+  .goat-board :global(.goat-detail) { grid-area: detail; font-size: 0.8rem; color: var(--muted); display: none; }
+  .goat-board :global(.goat-row:hover .goat-detail), .goat-board :global(.goat-row:focus .goat-detail) { display: block; }
+  .goat-more {
+    margin-top: 0.5rem; min-height: var(--control-h); padding: 0 1rem; font-size: 0.95rem; background: var(--card); color: var(--fg);
+    border: 1px solid var(--line); border-radius: var(--control-radius); cursor: pointer;
+  }
+  .goat-more:hover { border-color: var(--muted); }
+  .goat-more[hidden] { display: none; }
+</style>
+
+<script>
+  import { fetchGoats } from '../lib/data';
+  import { renderBoard } from '../charts/goats';
+  import { assignTeamColors } from '../lib/teamColors';
+  import type { GoatEntry, GoatsFile } from '../lib/types';
+
+  type Board = 'wins' | 'poles' | 'titles' | 'dnfs';
+  const SHORT = 10;
+  const expanded: Record<Board, boolean> = { wins: false, poles: false, titles: false, dnfs: false };
+  let teams = false;
+
+  function entries(g: GoatsFile, b: Board): GoatEntry[] {
+    if (b === 'titles') return teams ? g.teamTitles : g.driverTitles;
+    return g[b];
+  }
+
+  function draw(g: GoatsFile, colors: Map<string, string>, b: Board) {
+    const section = document.querySelector<HTMLElement>(`[data-board="${b}"]`)!;
+    const list = entries(g, b);
+    const unit = b === 'titles' && teams ? 'races' : 'starts';
+    renderBoard(section.querySelector<HTMLElement>('.goat-body')!, list, colors, { unit, expanded: expanded[b] });
+    const more = section.querySelector<HTMLButtonElement>('.goat-more')!;
+    more.hidden = list.length <= SHORT;
+    more.textContent = expanded[b] ? 'Show less' : 'Show more';
+    more.setAttribute('aria-expanded', String(expanded[b]));
+  }
+
+  async function main() {
+    let g: GoatsFile;
+    try { g = await fetchGoats(); } catch { document.getElementById('error')!.hidden = false; return; }
+    const all = [g.wins, g.poles, g.dnfs, g.driverTitles, g.teamTitles].flat().map((e) => e.constructorRef);
+    const colors = assignTeamColors(all);
+    document.getElementById('note')!.textContent += ` Titles up to ${g.lastCompleteSeason}.`;
+    const boards: Board[] = ['wins', 'poles', 'titles', 'dnfs'];
+    for (const b of boards) {
+      draw(g, colors, b);
+      document.querySelector(`[data-board="${b}"] .goat-more`)!.addEventListener('click', () => { expanded[b] = !expanded[b]; draw(g, colors, b); });
+    }
+    const btnD = document.getElementById('titles-drivers')!, btnT = document.getElementById('titles-teams')!;
+    const setTeams = (v: boolean) => {
+      teams = v;
+      btnD.setAttribute('aria-pressed', String(!v));
+      btnT.setAttribute('aria-pressed', String(v));
+      draw(g, colors, 'titles');
+    };
+    btnD.addEventListener('click', () => setTeams(false));
+    btnT.addEventListener('click', () => setTeams(true));
+  }
+  main();
+</script>
