@@ -92,7 +92,13 @@ export type QualiIndex = { seasons: { year: number; races: number; totalRaces: n
 
 /** One row of an all-time leaderboard. For a team, `ref` and `constructorRef` are both its constructorRef and `starts` counts races entered. */
 export type GoatEntry = { ref: string; name: string; constructorRef: string; value: number; rank: number; firstYear: number; lastYear: number; starts: number };
-export type GoatsFile = { wins: GoatEntry[]; poles: GoatEntry[]; dnfs: GoatEntry[]; driverTitles: GoatEntry[]; teamTitles: GoatEntry[]; lastCompleteSeason: number };
+/** [driver index, wins, poles, DNFs, title 0|1, [team index, starts][]] for one season. */
+export type GoatsDriverSeason = [driver: number, wins: number, poles: number, dnfs: number, title: 0 | 1, teamStarts: [team: number, starts: number][]];
+/** [team index, races entered, title 0|1] for one season. */
+export type GoatsTeamSeason = [team: number, races: number, title: 0 | 1];
+export type GoatsFile = { firstYear: number; lastYear: number; lastCompleteSeason: number; drivers: { ref: string; name: string }[]; teams: { ref: string; name: string }[];
+  seasons: { year: number; drivers: GoatsDriverSeason[]; teams: GoatsTeamSeason[] }[] };
+export type GoatBoards = { wins: GoatEntry[]; poles: GoatEntry[]; dnfs: GoatEntry[]; driverTitles: GoatEntry[]; teamTitles: GoatEntry[] };
 
 export type SlotCounts = { slot: number; starts: number; wins: number; podiums: number };
 /** driver = "Forename Surname"; race = the GP name that year ("Monaco Grand Prix"). */

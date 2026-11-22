@@ -1,6 +1,6 @@
 import { num, type Row } from './csv';
 import { isRetirement, type Tables } from './raceData';
-import type { GoatEntry, GoatsFile } from './types';
+import type { GoatsDriverSeason, GoatsFile, GoatsTeamSeason } from './types';
 
 /** The CSVs hold a few HTML-escaped names ("Lotus-Pratt &amp; Whitney"). */
 const decode = (s: string) => s.replace(/&amp;/g, '&');
@@ -13,46 +13,21 @@ const NOT_STARTED_TEXT = new Set(['W', 'F']);
 const NOT_DNF = new Set(['Disqualified', 'Excluded']);
 /** From this season qualifying.csv is complete; before it, pole = started from P1. */
 const QUALI_FROM = 2003;
-const LIMIT = 25;
-
-/** Competition ranking (1, 2, 2, 4), ties ordered by name; drops zeros; keeps everyone tied with the last place. */
-export function rankEntries<T extends { value: number; name: string }>(rows: T[], limit = LIMIT): (T & { rank: number })[] {
-  const sorted = rows.filter((r) => r.value > 0).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
-  const out: (T & { rank: number })[] = [];
-  for (const [i, r] of sorted.entries()) {
-    const rank = i > 0 && sorted[i - 1].value === r.value ? out[i - 1].rank : i + 1;
-    if (rank > limit) break;
-    out.push({ ...r, rank });
-  }
-  return out;
-}
-
-type Career = { starts: Set<string>; first: number; last: number; teams: Map<string, number> };
-
-function career(m: Map<string, Career>, id: string, raceId: string, year: number, constructorId: string) {
-  let c = m.get(id);
-  if (!c) m.set(id, (c = { starts: new Set(), first: year, last: year, teams: new Map() }));
-  c.starts.add(raceId);
-  c.first = Math.min(c.first, year);
-  c.last = Math.max(c.last, year);
-  c.teams.set(constructorId, (c.teams.get(constructorId) ?? 0) + 1);
-}
-
-const favourite = (teams: Map<string, number>) => [...teams].sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]))[0][0];
 
 /** Winner per completed season from a standings table: the P1 row at the season's last round. */
-function titles(standings: Row[], key: 'driverId' | 'constructorId', lastRace: Map<number, string>): Map<string, number> {
+function titles(standings: Row[], key: 'driverId' | 'constructorId', lastRace: Map<number, string>, year: Map<string, number>): Set<string> {
   const finals = new Set(lastRace.values());
-  const out = new Map<string, number>();
-  for (const r of standings) if (finals.has(r.raceId!) && r.position === '1') out.set(r[key]!, (out.get(r[key]!) ?? 0) + 1);
+  const out = new Set<string>();
+  for (const r of standings) if (finals.has(r.raceId!) && r.position === '1') out.add(`${r[key]}|${year.get(r.raceId!)}`);
   return out;
 }
 
+/** Per-season counts for every driver and team; the page sums the seasons of the chosen range. */
 export function buildGoatsFile(t: Tables): GoatsFile {
   const year = new Map(t.races.map((r) => [r.raceId!, num(r.year)!]));
   const status = new Map(t.status.map((s) => [s.statusId!, s.status!]));
-  const drivers = new Map(t.drivers.map((d) => [d.driverId!, d]));
-  const teams = new Map(t.constructors.map((c) => [c.constructorId!, c]));
+  const driverRows = new Map(t.drivers.map((d) => [d.driverId!, d]));
+  const teamRows = new Map(t.constructors.map((c) => [c.constructorId!, c]));
   const withResults = new Set(t.results.map((r) => r.raceId!));
 
   // Completed seasons: every race on the calendar has results. Their last round settles the titles.
@@ -64,54 +39,69 @@ export function buildGoatsFile(t: Tables): GoatsFile {
     if (!withResults.has(r.raceId!)) incomplete.add(y);
     if (round > (lastRound.get(y) ?? -1)) { lastRound.set(y, round); lastRace.set(y, r.raceId!); }
   }
+  const allYears = [...lastRace.keys()].sort((a, b) => a - b);
   for (const y of incomplete) lastRace.delete(y);
   const lastCompleteSeason = Math.max(...lastRace.keys());
 
   // Per driver per race: started rows only, so shared drives and multiple cars count once.
-  const driverCareers = new Map<string, Career>();
-  const teamCareers = new Map<string, Career>();
-  const perRace = new Map<string, { driverId: string; won: boolean; anyFinishOrOut: boolean }>();
-  const poles = new Map<string, number>();
-  const add = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  type PerRace = { driverId: string; year: number; won: boolean; finishedOrOut: boolean; teams: Set<string> };
+  const perRace = new Map<string, PerRace>();
+  const teamRaces = new Map<string, Set<string>>(); // `${constructorId}|${year}` -> raceIds
+  const poles = new Set<string>(); // `${driverId}|${raceId}`
   for (const r of t.results) {
     const s = status.get(r.statusId!)!;
-    // A pole sitter who then failed to start still took pole.
-    if (year.get(r.raceId!)! < QUALI_FROM && r.grid === '1') add(poles, `${r.driverId}|${r.raceId}`);
-    if (NOT_STARTED.has(s) || NOT_STARTED_TEXT.has(r.positionText!)) continue;
     const y = year.get(r.raceId!)!;
-    career(driverCareers, r.driverId!, r.raceId!, y, r.constructorId!);
-    career(teamCareers, r.constructorId!, r.raceId!, y, r.constructorId!);
+    // A pole sitter who then failed to start still took pole.
+    if (y < QUALI_FROM && r.grid === '1') poles.add(`${r.driverId}|${r.raceId}`);
+    if (NOT_STARTED.has(s) || NOT_STARTED_TEXT.has(r.positionText!)) continue;
     const k = `${r.driverId}|${r.raceId}`;
-    const e = perRace.get(k) ?? { driverId: r.driverId!, won: false, anyFinishOrOut: false };
+    const e = perRace.get(k) ?? { driverId: r.driverId!, year: y, won: false, finishedOrOut: false, teams: new Set<string>() };
     if (r.positionOrder === '1') e.won = true;
-    if (!isRetirement(s) || NOT_DNF.has(s)) e.anyFinishOrOut = true;
+    if (!isRetirement(s) || NOT_DNF.has(s)) e.finishedOrOut = true;
+    e.teams.add(r.constructorId!);
     perRace.set(k, e);
+    const tk = `${r.constructorId}|${y}`;
+    if (!teamRaces.has(tk)) teamRaces.set(tk, new Set());
+    teamRaces.get(tk)!.add(r.raceId!);
   }
-  for (const q of t.qualifying) if (year.get(q.raceId!)! >= QUALI_FROM && q.position === '1') add(poles, `${q.driverId}|${q.raceId}`);
+  for (const q of t.qualifying) if (year.get(q.raceId!)! >= QUALI_FROM && q.position === '1') poles.add(`${q.driverId}|${q.raceId}`);
 
-  const wins = new Map<string, number>(), dnfs = new Map<string, number>();
-  for (const e of perRace.values()) { if (e.won) add(wins, e.driverId); if (!e.anyFinishOrOut) add(dnfs, e.driverId); }
-  const poleCount = new Map<string, number>();
-  for (const k of poles.keys()) add(poleCount, k.split('|')[0]);
+  const driverIdx = new Map<string, number>(), teamIdx = new Map<string, number>();
+  const drivers: GoatsFile['drivers'] = [], teams: GoatsFile['teams'] = [];
+  const di = (id: string) => {
+    if (!driverIdx.has(id)) { const d = driverRows.get(id)!; driverIdx.set(id, drivers.length); drivers.push({ ref: d.driverRef!, name: decode(`${d.forename} ${d.surname}`) }); }
+    return driverIdx.get(id)!;
+  };
+  const ti = (id: string) => {
+    if (!teamIdx.has(id)) { const c = teamRows.get(id)!; teamIdx.set(id, teams.length); teams.push({ ref: c.constructorRef!, name: decode(c.name!) }); }
+    return teamIdx.get(id)!;
+  };
 
-  const driverEntry = (id: string, value: number) => {
-    const d = drivers.get(id)!, c = driverCareers.get(id)!;
-    return { ref: d.driverRef!, name: decode(`${d.forename} ${d.surname}`), constructorRef: teams.get(favourite(c.teams))!.constructorRef!,
-      value, firstYear: c.first, lastYear: c.last, starts: c.starts.size };
+  type Acc = { wins: number; poles: number; dnfs: number; title: 0 | 1; teams: Map<number, number> };
+  const seasons = new Map<number, Map<number, Acc>>(allYears.map((y) => [y, new Map()]));
+  const acc = (y: number, driverId: string) => {
+    const m = seasons.get(y)!, i = di(driverId);
+    if (!m.has(i)) m.set(i, { wins: 0, poles: 0, dnfs: 0, title: 0, teams: new Map() });
+    return m.get(i)!;
   };
-  const teamEntry = (id: string, value: number) => {
-    const tm = teams.get(id)!, c = teamCareers.get(id)!;
-    return { ref: tm.constructorRef!, name: decode(tm.name!), constructorRef: tm.constructorRef!, value, firstYear: c.first, lastYear: c.last, starts: c.starts.size };
-  };
-  const board = (m: Map<string, number>, entry: (id: string, v: number) => Omit<GoatEntry, 'rank'>): GoatEntry[] =>
-    rankEntries([...m].map(([id, v]) => entry(id, v)));
+  for (const e of perRace.values()) {
+    const a = acc(e.year, e.driverId);
+    if (e.won) a.wins++;
+    if (!e.finishedOrOut) a.dnfs++;
+    // A driver in two cars of one team in one race is one start for that team.
+    for (const c of e.teams) { const i = ti(c); a.teams.set(i, (a.teams.get(i) ?? 0) + 1); }
+  }
+  for (const k of poles) { const [d, raceId] = k.split('|'); acc(year.get(raceId)!, d).poles++; }
+  for (const k of titles(t.driver_standings, 'driverId', lastRace, year)) { const [d, y] = k.split('|'); acc(Number(y), d).title = 1; }
+  const teamTitles = titles(t.constructor_standings, 'constructorId', lastRace, year);
 
   return {
-    wins: board(wins, driverEntry),
-    poles: board(poleCount, driverEntry),
-    dnfs: board(dnfs, driverEntry),
-    driverTitles: board(titles(t.driver_standings, 'driverId', lastRace), driverEntry),
-    teamTitles: board(titles(t.constructor_standings, 'constructorId', lastRace), teamEntry),
-    lastCompleteSeason,
+    firstYear: allYears[0], lastYear: allYears.at(-1)!, lastCompleteSeason, drivers, teams,
+    seasons: allYears.map((y) => {
+      const ds: GoatsDriverSeason[] = [...seasons.get(y)!].map(([i, a]) => [i, a.wins, a.poles, a.dnfs, a.title, [...a.teams]]);
+      const ts: GoatsTeamSeason[] = [...teamRaces].filter(([k]) => k.endsWith(`|${y}`))
+        .map(([k, races]) => { const c = k.split('|')[0]; return [ti(c), races.size, teamTitles.has(`${c}|${y}`) ? 1 : 0]; });
+      return { year: y, drivers: ds, teams: ts };
+    }),
   };
 }
