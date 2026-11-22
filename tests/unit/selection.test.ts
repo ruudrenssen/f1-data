@@ -25,7 +25,7 @@ describe('parseLapSelection', () => {
   });
 });
 
-const d = (driverId: number, code: string, hasLaps = true): Driver => ({ driverId, code, name: code, constructorId: 1, constructorRef: 'x', team: 'X', hasLaps });
+const d = (driverId: number, code: string, hasLaps = true): Driver => ({ driverId, code, name: code, constructorId: 1, constructorRef: 'x', team: 'X', hasLaps, grid: driverId, started: hasLaps });
 const race = { drivers: [d(1, 'VER'), d(2, 'DNS', false), d(3, 'NOR'), d(4, 'LEC')] } as RaceFile;
 
 describe('pickDrivers', () => {

@@ -1,6 +1,8 @@
 export type LapRange = { from: number; to: number };
 export type Lap = { lap: number; ms: number; position: number };
-export type Driver = { driverId: number; code: string; name: string; constructorId: number; constructorRef: string; team: string; hasLaps: boolean };
+export type Driver = { driverId: number; code: string; name: string; constructorId: number; constructorRef: string; team: string; hasLaps: boolean;
+  /** Starting grid slot from results; 0 = pit lane start or none. */ grid: number;
+  /** Took the start: has laps, or retired on lap 1 (positionText R). */ started: boolean };
 export type PitStop = { driverId: number; stop: number; lap: number; durationMs: number | null };
 export type StationaryStop = { driverId: number; lap: number; ms: number };
 export type Retirement = { driverId: number; lap: number; status: string };
