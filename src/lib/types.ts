@@ -93,3 +93,10 @@ export type QualiIndex = { seasons: { year: number; races: number; totalRaces: n
 /** One row of an all-time leaderboard. For a team, `ref` and `constructorRef` are both its constructorRef and `starts` counts races entered. */
 export type GoatEntry = { ref: string; name: string; constructorRef: string; value: number; rank: number; firstYear: number; lastYear: number; starts: number };
 export type GoatsFile = { wins: GoatEntry[]; poles: GoatEntry[]; dnfs: GoatEntry[]; driverTitles: GoatEntry[]; teamTitles: GoatEntry[]; lastCompleteSeason: number };
+
+export type SlotCounts = { slot: number; starts: number; wins: number; podiums: number };
+/** driver = "Forename Surname". */
+export type GridWinner = { slot: number; year: number; driver: string };
+export type GridCircuit = { ref: string; name: string; races: number; slots: SlotCounts[]; furthestWinner: GridWinner | null };
+export type GridPeriod = { id: string; label: string; from: number; races: number; overall: SlotCounts[]; circuits: GridCircuit[] };
+export type GridFile = { periods: GridPeriod[] };
