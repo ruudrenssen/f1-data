@@ -18,7 +18,7 @@ export function renderPositions(el: HTMLElement, race: RaceFile, driverIds: numb
   const innerW = width - margin.left - margin.right;
   const innerH = height - margin.top - margin.bottom;
 
-  const { starters, series } = positionSeries(race);
+  const { places: nPlaces, hasGrid, series } = positionSeries(race);
   const isSel = new Set(driverIds);
   const byId = new Map(race.drivers.map((d) => [d.driverId, d]));
   const selected = driverIds.filter((id) => series.has(id)).map((id) => byId.get(id)!);
@@ -27,8 +27,9 @@ export function renderPositions(el: HTMLElement, race: RaceFile, driverIds: numb
   const colors = assignTeamColors(race.drivers.map((d) => d.constructorRef));
   const maxLap = d3.max([...series.values()].flat(), (p) => p.lap) || 1;
 
-  const x = d3.scaleLinear().domain([0, maxLap]).range([0, innerW]);
-  const y = d3.scaleLinear().domain([1, Math.max(2, starters)]).range([0, innerH]);
+  const firstLap = hasGrid ? 0 : 1;
+  const x = d3.scaleLinear().domain([firstLap, Math.max(firstLap + 1, maxLap)]).range([0, innerW]);
+  const y = d3.scaleLinear().domain([1, Math.max(2, nPlaces)]).range([0, innerH]);
 
   const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('width', width).attr('height', height)
     .attr('role', 'img').attr('aria-label', `Positions per lap, ${race.race.year} ${race.race.name}`);
@@ -36,20 +37,21 @@ export function renderPositions(el: HTMLElement, race: RaceFile, driverIds: numb
 
   const bands = g.append('g');
   for (const r of race.neutralised) {
-    const x0 = x(Math.max(0, r.from - 0.5));
+    const x0 = x(Math.max(firstLap, r.from - 0.5));
     const x1 = x(Math.min(maxLap, r.to + 0.5));
     bands.append('rect').attr('class', 'neutralised').attr('x', x0).attr('y', 0).attr('width', Math.max(2, x1 - x0)).attr('height', innerH);
     bands.append('text').attr('class', 'band-label').attr('x', (x0 + x1) / 2).attr('y', innerH - 6).attr('text-anchor', 'middle').text('SC / VSC');
   }
 
-  const places = d3.range(1, starters + 1);
-  const dense = innerH / Math.max(1, starters) < 14;
+  const places = d3.range(1, nPlaces + 1);
+  const dense = innerH / Math.max(1, nPlaces) < 14;
   g.append('g').attr('class', 'x-axis').attr('transform', `translate(0,${innerH})`)
     .call(d3.axisBottom(x).ticks(Math.min(maxLap, Math.floor(innerW / 50))).tickFormat((v) => (+v === 0 ? 'Grid' : d3.format('d')(+v))).tickSizeOuter(0));
   g.append('g').attr('class', 'y-axis')
-    .call(d3.axisLeft(y).tickValues(dense ? places.filter((p) => p === 1 || p % 5 === 0 || p === starters) : places).tickFormat((v) => `P${v}`).tickSize(-innerW))
+    .call(d3.axisLeft(y).tickValues(dense ? places.filter((p) => p === 1 || (p % 5 === 0 && nPlaces - p >= 2) || p === nPlaces) : places).tickFormat((v) => `P${v}`).tickSize(-innerW))
     .call((a) => a.select('.domain').remove());
   g.append('text').attr('class', 'axis-title').attr('x', 0).attr('y', -12).text('Position');
+  if (!hasGrid) g.append('text').attr('class', 'axis-title no-grid').attr('x', innerW).attr('y', -12).attr('text-anchor', 'end').text('No starting grid in the data for this race: lines start at lap 1');
   g.append('text').attr('class', 'axis-title').attr('x', innerW).attr('y', innerH + 30).attr('text-anchor', 'end').text('Lap');
 
   const tooltip = d3.select(el).append('div').attr('class', 'tooltip').style('opacity', 0);
@@ -62,14 +64,14 @@ export function renderPositions(el: HTMLElement, race: RaceFile, driverIds: numb
   const line = d3.line<PositionPoint>().x((p) => x(p.lap)).y((p) => y(p.position));
   const rule = g.append('line').attr('class', 'crosshair').attr('y1', 0).attr('y2', innerH).style('opacity', 0);
   const onMove = (e: MouseEvent, hoverId?: number) => {
-    const lap = Math.max(0, Math.min(maxLap, Math.round(x.invert(d3.pointer(e, g.node())[0]))));
+    const lap = Math.max(firstLap, Math.min(maxLap, Math.round(x.invert(d3.pointer(e, g.node())[0]))));
     rule.attr('x1', x(lap)).attr('x2', x(lap)).style('opacity', 1);
     const ids = hoverId != null && !isSel.has(hoverId) ? [...selected.map((d) => d.driverId), hoverId] : selected.map((d) => d.driverId);
     const rows = ids.map((id) => {
       const s = series.get(id)!;
       const at = s.find((p) => p.lap === lap);
-      const gain = placesGained(s, lap);
-      return at ? { pos: at.position, html: `<tr><td>${byId.get(id)!.code}</td><td>P${at.position}</td><td>(${formatGain(gain!)})</td></tr>` } : null;
+      const gain = hasGrid ? placesGained(s, lap) : null;
+      return at ? { pos: at.position, html: `<tr><td>${byId.get(id)!.code}</td><td>P${at.position}</td><td>${gain == null ? '' : `(${formatGain(gain)})`}</td></tr>` } : null;
     }).filter((r) => r != null).sort((a, b) => a.pos - b.pos).map((r) => r.html).join('');
     showTip(e, `<b>${lap === 0 ? 'Grid' : `Lap ${lap}`}</b><table>${rows}</table>`);
   };

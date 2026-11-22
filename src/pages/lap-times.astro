@@ -99,7 +99,7 @@ import '../styles/chart.css';
 
   function draw() {
     if (!race) return;
-    if (!selected.length) { chart.innerHTML = '<p class="muted">Pick one or more drivers.</p>'; return; }
+    if (!selected.length && mode !== 'positions') { chart.innerHTML = '<p class="muted">Pick one or more drivers.</p>'; return; }
     if (mode === 'positions') {
       renderPositions(chart, race, selected, (id) => {
         if (!selected.includes(id)) selected = [...selected, id];

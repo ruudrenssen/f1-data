@@ -50,3 +50,16 @@ describe('placesGained / formatGain', () => {
     expect(formatGain(0)).toBe('±0');
   });
 });
+
+describe('review fixes', () => {
+  it('skips lap 0 when the race has no grid data', () => {
+    const r = positionSeries({ drivers: [d(1, 0), d(2, 0)], laps: { 1: [{ lap: 1, ms: 1, position: 2 }], 2: [{ lap: 1, ms: 1, position: 1 }] } });
+    expect(r.hasGrid).toBe(false);
+    expect(r.series.get(1)).toEqual([{ lap: 1, position: 2 }]);
+  });
+  it('sizes the axis to the largest lap position when it exceeds the starters', () => {
+    const r = positionSeries({ drivers: [d(1, 1), d(2, 2)], laps: { 1: [{ lap: 1, ms: 1, position: 3 }] } });
+    expect(r.starters).toBe(2);
+    expect(r.places).toBe(3);
+  });
+});

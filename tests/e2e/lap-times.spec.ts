@@ -161,3 +161,16 @@ test('no retirement marker after the reference driver retired', async ({ page })
   await expect(page.locator('path.driver-line')).toHaveCount(2);
   await expect(page.locator('.retire-label', { hasText: 'Engine' })).toHaveCount(0);
 });
+
+test('positions mode keeps the grey field when no driver is picked', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&mode=positions&drivers=VER`);
+  await page.getByRole('button', { name: 'VER' }).click();
+  await expect(page.locator('path.driver-line')).toHaveCount(0);
+  await expect(page.locator('path.field-line')).toHaveCount(19);
+});
+
+test('positions mode without grid data starts at lap 1 and says so', async ({ page }) => {
+  await page.goto('/lap-times?season=2025&race=1167&mode=positions');
+  await expect(page.locator('.no-grid')).toBeVisible();
+  await expect(page.locator('.x-axis .tick text').first()).not.toHaveText('Grid');
+});
