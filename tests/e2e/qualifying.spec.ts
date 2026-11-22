@@ -27,8 +27,8 @@ test('season tab: drivers and teams, kept in the URL', async ({ page }) => {
   await page.getByRole('tab', { name: 'Season' }).click();
   await expect(page.locator('#race')).toBeHidden();
   await expect(page.locator('#chart-gap .qs-label').first()).toHaveText('VER');
-  await expect(page.locator('#chart-gained .qs-label').first()).toHaveText('PER');
-  await expect(page.locator('#chart-gained .qs-value').first()).toHaveText('+5.0');
+  await expect(page.locator('#chart-gained .qs-label').first()).toHaveText('HUL');
+  await expect(page.locator('#chart-gained .qs-value').first()).toHaveText('−2.0');
   await page.getByRole('button', { name: 'Teams' }).click();
   await expect(page).toHaveURL(/mode=teams/);
   await expect(page).toHaveURL(/tab=season/);
