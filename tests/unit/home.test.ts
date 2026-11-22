@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { champTeaser, heroRaces, lapGapTeaser } from '../../src/lib/home';
+import { champTeaser, forecastTeaser, headlineSeconds, heroRaces, lapGapTeaser, pitTeaser, progressTeaser, qualiTeaser } from '../../src/lib/home';
 import type { Driver, RaceFile } from '../../src/lib/types';
 import { realInputs } from '../homeReal';
 
@@ -49,5 +49,67 @@ describe('champTeaser', () => {
     expect(c.first.points.at(-1)).toBe(395.5);
     expect(c.second.code).toBe('HAM');
     expect(c.second.points.at(-1)).toBe(387.5);
+  });
+});
+
+describe('progressTeaser', () => {
+  it('compares the first and latest race of 2026, biggest loss first', () => {
+    const p = progressTeaser(real.seasons, real.races)!;
+    expect(p.year).toBe(2026);
+    expect(p.gainer.team).toBe('Cadillac');
+    expect(p.gainer.ms).toBeGreaterThan(-1010);
+    expect(p.gainer.ms).toBeLessThan(-1000);
+    expect(p.rows[0].team).toBe('Ferrari');
+  });
+  it('falls back to the previous season when the latest has one race with pace', () => {
+    const only2026 = real.seasons.filter((s) => s.year <= 2026).map((s) => (s.year === 2026 ? { ...s, races: s.races.slice(0, 1) } : s));
+    expect(progressTeaser(only2026, real.races)!.year).toBe(2025);
+  });
+});
+
+describe('pitTeaser', () => {
+  it('finds the fastest stop since 2024 and the 2025 team order', () => {
+    const p = pitTeaser(real.races, real.seasons, real.goats.lastCompleteSeason)!;
+    expect(p.fastest.ms).toBe(1800);
+    expect(p.fastest.driver).toBe('Piastri');
+    expect(p.fastest.year).toBe(2025);
+    expect(p.year).toBe(2025);
+    expect(p.rows.length).toBeGreaterThan(8);
+    expect(p.rows[0].ms).toBeLessThanOrEqual(p.rows[1].ms);
+  });
+});
+
+describe('qualiTeaser', () => {
+  it('ranks 2026 qualifiers by median gap', () => {
+    const q = qualiTeaser(real.qualifying)!;
+    expect(q.year).toBe(2026);
+    expect(q.best.code).toBe('ANT');
+    expect(q.best.name).toBe('Andrea Kimi Antonelli');
+    expect(q.best.gapMs).toBeCloseTo(106, -1);
+    expect(q.rows).toHaveLength(8);
+  });
+});
+
+describe('forecastTeaser', () => {
+  it('uses the next unraced round', () => {
+    const f = forecastTeaser(real.forecasts)!;
+    expect(f.upcoming).toBe(true);
+    expect(f.circuit).toBe('Las Vegas');
+    expect(f.rows[0].team).toBe('Mercedes');
+    expect(f.favourite.win).toBeGreaterThan(0);
+  });
+  it('falls back to the last round when every round is done', () => {
+    const last = real.forecasts.at(-1)!;
+    const done = { ...last, rounds: last.rounds.map((r) => ({ ...r, done: true })) };
+    const f = forecastTeaser([done])!;
+    expect(f.upcoming).toBe(false);
+    expect(f.round).toBe(last.rounds.at(-1)!.round);
+  });
+});
+
+describe('headlineSeconds', () => {
+  it('spells out a whole second', () => {
+    expect(headlineSeconds(1005)).toBe('a second');
+    expect(headlineSeconds(-527)).toBe('0.5 s');
   });
 });

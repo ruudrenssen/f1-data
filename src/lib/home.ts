@@ -1,6 +1,8 @@
 /** Build-time teaser data for the home page: one small file with everything the chapters draw. */
+import { seasonPitRows } from './pitStops';
+import { progressRows } from './progress';
 import { teamColor } from './teamColors';
-import type { ChampionshipFile, RaceFile } from './types';
+import type { ChampionshipFile, ForecastFile, QualiFile, RaceFile, SeasonFile } from './types';
 
 /** The races the hero alternates between, in order; the first is the no-JS default. */
 export const HERO_PICKS: { raceId: number; highlight: [string, string]; line: string; story: string }[] = [
@@ -79,4 +81,95 @@ export function champTeaser(file: ChampionshipFile): ChampTeaser {
   const line = (e: typeof a): ChampLine => ({ code: e.label, name: e.name, color: teamColor(e.constructorRef), points: e.points.filter((x): x is number => x != null) });
   const first = line(a);
   return { year: file.year, rounds: first.points.length, first, second: line(b) };
+}
+
+export type TeamBar = { team: string; constructorRef: string; color: string; ms: number };
+const bar = (t: { team: string; constructorRef: string }, ms: number): TeamBar => ({ team: t.team, constructorRef: t.constructorRef, color: teamColor(t.constructorRef), ms });
+
+/** "a second" when the value rounds to 1.0 s, else tenths: 527 → "0.5 s". */
+export function headlineSeconds(ms: number): string {
+  const s = Math.round(Math.abs(ms) / 100) / 10;
+  return s === 1 ? 'a second' : `${s.toFixed(1)} s`;
+}
+
+export type ProgressTeaser = { year: number; fromName: string; toName: string; rows: TeamBar[]; gainer: TeamBar; loser: TeamBar };
+
+/** First vs latest race with team pace in the latest season that has two; ms = pace lost per 90 s lap (negative = gained), biggest loss first. */
+export function progressTeaser(seasons: SeasonFile[], races: RaceFile[]): ProgressTeaser | null {
+  const names = new Map(races.map((r) => [r.race.raceId, r.race.name]));
+  for (const s of [...seasons].sort((a, b) => b.year - a.year)) {
+    const withPace = s.races.filter((r) => r.teams.some((t) => t.ratio != null));
+    if (withPace.length < 2) continue;
+    const from = withPace[0];
+    const to = withPace.at(-1)!;
+    const rows = progressRows(from.teams, to.teams).rows
+      .filter((r) => r.gainMs != null)
+      .map((r) => bar(r, -Math.round(r.gainMs!)))
+      .sort((a, b) => b.ms - a.ms);
+    if (rows.length < 2) continue;
+    return { year: s.year, fromName: names.get(from.raceId) ?? '', toName: names.get(to.raceId) ?? '', rows, loser: rows[0], gainer: rows.at(-1)! };
+  }
+  return null;
+}
+
+/** Stationary times under this are timing errors, not stops. */
+export const MIN_REAL_STOP_MS = 1500;
+export type PitTeaser = { fastest: { ms: number; driver: string; race: string; year: number }; year: number; rows: TeamBar[] };
+
+/** Fastest stationary stop in the data, plus each team's typical stop in the last complete season (else the latest with data). */
+export function pitTeaser(races: RaceFile[], seasons: SeasonFile[], lastCompleteSeason: number): PitTeaser | null {
+  let fastest: PitTeaser['fastest'] | null = null;
+  for (const r of races) {
+    for (const st of r.stationary) {
+      if (st.ms < MIN_REAL_STOP_MS || (fastest && st.ms >= fastest.ms)) continue;
+      const d = r.drivers.find((x) => x.driverId === st.driverId);
+      if (!d) continue;
+      fastest = { ms: st.ms, driver: d.name.split(' ').at(-1)!, race: r.race.name, year: r.race.year };
+    }
+  }
+  if (!fastest) return null;
+  const withStops = (s: SeasonFile) => s.races.filter((r) => r.pits.fieldMs != null);
+  const season = seasons.find((s) => s.year === lastCompleteSeason && withStops(s).length)
+    ?? [...seasons].sort((a, b) => b.year - a.year).find((s) => withStops(s).length);
+  if (!season) return null;
+  const rows = seasonPitRows(season.races.map((r) => r.pits)).rows.map((r) => bar(r, Math.round(r.ms)));
+  return { fastest, year: season.year, rows };
+}
+
+export type QualiTeaser = { year: number; best: { code: string; name: string; gapMs: number }; rows: { code: string; color: string; gapMs: number }[] };
+
+/** Latest season with qualifying data in ≥ 2 races: drivers by median gap to the weekend's fastest lap, top 8. */
+export function qualiTeaser(files: QualiFile[]): QualiTeaser | null {
+  for (const f of [...files].sort((a, b) => b.year - a.year)) {
+    const withData = f.races.filter((r) => r.rows.some((x) => x.gapMs != null));
+    if (withData.length < 2) continue;
+    const ranked = f.drivers.filter((d) => !d.faded && d.gapMs != null).sort((a, b) => a.gapMs! - b.gapMs!);
+    if (!ranked.length) continue;
+    const name = (code: string) => f.races.flatMap((r) => r.rows).find((x) => x.code === code)?.name ?? code;
+    return {
+      year: f.year,
+      best: { code: ranked[0].label, name: name(ranked[0].label), gapMs: Math.round(ranked[0].gapMs!) },
+      rows: ranked.slice(0, 8).map((d) => ({ code: d.label, color: teamColor(d.constructorRef), gapMs: Math.round(d.gapMs!) })),
+    };
+  }
+  return null;
+}
+
+export type ForecastTeaser = { year: number; round: number; raceId: number; circuit: string; upcoming: boolean; favourite: { name: string; win: number }; rows: (TeamBar & { lowMs: number; highMs: number })[] };
+
+/** The next unraced round of the latest forecast season, else its last round. ms = expected pace vs the field (negative = faster). */
+export function forecastTeaser(files: ForecastFile[]): ForecastTeaser | null {
+  const f = [...files].sort((a, b) => b.year - a.year)[0];
+  if (!f || !f.rounds.length) return null;
+  const next = f.rounds.find((r) => !r.done);
+  const r = next ?? f.rounds.at(-1)!;
+  if (!r.teams.length) return null;
+  const fav = [...r.drivers].sort((a, b) => b.chances.win - a.chances.win)[0];
+  return {
+    year: f.year, round: r.round, raceId: r.raceId, circuit: r.circuit, upcoming: !!next,
+    favourite: { name: fav?.name ?? '', win: fav?.chances.win ?? 0 },
+    rows: r.teams
+      .map((t) => ({ ...bar(t, Math.round(t.formMs + t.nudgeMs)), lowMs: Math.round(t.lowMs), highMs: Math.round(t.highMs) }))
+      .sort((a, b) => a.ms - b.ms),
+  };
 }
