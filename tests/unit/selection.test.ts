@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { defaultForecastRound, parseForecastRace, parseForecastSeason, parseForecastTab, carryDrivers, championshipParams, lastRunRound, parseChampionshipRound, parseChampionshipSelection, pickEntries, circuitParams, parseCircuitSelection, carryReference, parseGap, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference, parseQualifyingSelection, pickQualiRace, qualifyingParams } from '../../src/lib/selection';
+import { defaultForecastRound, parseForecastRace, parseForecastSeason, parseForecastTab, carryDrivers, championshipParams, lastRunRound, parseChampionshipRound, parseChampionshipSelection, pickEntries, circuitParams, parseCircuitSelection, carryReference, parseGap, parseMode, parseLapSelection, parsePitSelection, parseProgressSelection, pickDrivers, winner, withReference, parseQualifyingSelection, pickQualiRace, qualifyingParams } from '../../src/lib/selection';
 import type { ForecastFile, ChampEntry, ChampionshipIndex, CircuitsFile, Driver, IndexFile, QualiRace, RaceFile } from '../../src/lib/types';
 
 const meta = (raceId: number, year: number, round: number) => ({ raceId, year, round, name: `R${raceId}`, date: '' });
@@ -185,5 +185,17 @@ describe('qualifying selection', () => {
   it('puts race on the race tab and mode on the season tab', () => {
     expect(qualifyingParams({ season: 2025, tab: 'race', raceId: 1150, mode: 'teams' }).toString()).toBe('season=2025&tab=race&race=1150');
     expect(qualifyingParams({ season: 2025, tab: 'season', raceId: 1150, mode: 'teams' }).toString()).toBe('season=2025&tab=season&mode=teams');
+  });
+});
+
+describe('lap chart mode', () => {
+  it('parseMode', () => {
+    expect(parseMode('positions', null)).toBe('positions');
+    expect(parseMode(null, 'off')).toBe('laps');
+    expect(parseMode(null, 'HAM')).toBe('gap');
+    expect(parseMode(null, null)).toBe('gap');
+    expect(parseMode('bogus', 'off')).toBe('laps');
+    expect(parseMode('laps', 'HAM')).toBe('laps');
+    expect(parseMode('gap', 'off')).toBe('gap');
   });
 });

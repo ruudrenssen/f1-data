@@ -56,6 +56,14 @@ export function parseGap(param: string | null, race: Pick<RaceFile, 'drivers'>):
   return race.drivers.find((d) => d.code === param && d.hasLaps)?.driverId ?? winner(race);
 }
 
+export type LapMode = 'laps' | 'gap' | 'positions';
+
+/** Lap chart mode from the `mode` URL param; old links without it: `gap=off` → laps, otherwise gap. */
+export function parseMode(mode: string | null, gap: string | null): LapMode {
+  if (mode === 'laps' || mode === 'gap' || mode === 'positions') return mode;
+  return gap === 'off' ? 'laps' : 'gap';
+}
+
 /** Keeps the reference when switching races if they have laps there, else the new race's winner. */
 export function carryReference(prevRef: number, race: Pick<RaceFile, 'drivers'>): number {
   return race.drivers.some((d) => d.driverId === prevRef && d.hasLaps) ? prevRef : winner(race);
