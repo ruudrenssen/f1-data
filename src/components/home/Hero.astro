@@ -13,9 +13,12 @@ const count = words(seasons);
 const title = count.charAt(0).toUpperCase() + count.slice(1);
 
 const W = 1200, H = 500;
-const paths = (r: HeroRace) => r.lines.map((l) => ({
+/** The two highlighted cars: the story's lead in near-white, the other in mid gray; the rest of the field stays faint. */
+const HIGHLIGHT = ['#f1f1f4', '#8a8a96'];
+const paths = (r: HeroRace) => r.lines.map((l, i) => ({
   d: linePath(l.positions, { w: (W * (l.positions.length - 1)) / r.laps, h: H, pad: 14 }, 1, r.cars, { invert: true }),
-  color: l.color,
+  // Highlighted lines come last, the lead car very last.
+  color: l.color ? HIGHLIGHT[r.lines.length - 1 - i] ?? HIGHLIGHT[1] : null,
 }));
 ---
 <section class="hero">
