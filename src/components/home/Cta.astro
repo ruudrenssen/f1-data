@@ -1,0 +1,5 @@
+---
+interface Props { href: string; label: string; pulse?: boolean; dark?: boolean }
+const { href, label, pulse = false, dark = false } = Astro.props;
+---
+<a class:list={['cta', { pulse, dark }]} href={href}>{label} <span class="arr" aria-hidden="true">→</span></a>

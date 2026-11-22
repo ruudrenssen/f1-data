@@ -1,0 +1,52 @@
+---
+import type { HeroRace } from '../../lib/home';
+import { linePath } from '../../lib/homePaths';
+import Cta from './Cta.astro';
+
+interface Props { races: HeroRace[]; seasons: number }
+const { races, seasons } = Astro.props;
+
+const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const words = (n: number) => (n < 20 ? ONES[n] : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : '') : String(n));
+const count = words(seasons);
+const title = count.charAt(0).toUpperCase() + count.slice(1);
+
+const W = 1200, H = 500;
+const paths = (r: HeroRace) => r.lines.map((l) => ({
+  d: linePath(l.positions, { w: (W * (l.positions.length - 1)) / r.laps, h: H, pad: 14 }, 1, r.cars, { invert: true }),
+  color: l.color,
+}));
+---
+<section class="hero">
+  {races.map((r, i) => (
+    <div class="hero-race" data-hero={r.raceId} hidden={i > 0}>
+      <div class="hero-bg" aria-hidden="true">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+          {paths(r).map((p) => (
+            <path d={p.d} fill="none" stroke={p.color ?? 'rgb(255 255 255 / .18)'}
+              stroke-width={p.color ? 4 : 1.5} stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+          ))}
+        </svg>
+      </div>
+      <div class="hero-fade" aria-hidden="true"></div>
+      <div class="hero-title">
+        <p class="kicker">{r.year} {r.name} · every car, every lap</p>
+        <h1 class="disp">{title}<br />seasons.<br /><span class="accent">{r.line}</span></h1>
+        <p class="copy">Formula 1 from 1950 to today, told through lap times, pit stops, points and grids. Behind this text: {r.story}</p>
+        <div class="hero-ctas">
+          <Cta href={`/lap-times?race=${r.raceId}&mode=positions`} label="Relive the race" pulse />
+          <a class="ghost" href="#laps">Scroll the story <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+    </div>
+  ))}
+</section>
+<script is:inline>
+  (() => {
+    const all = document.querySelectorAll('[data-hero]');
+    if (all.length < 2) return;
+    const pick = Math.floor(Math.random() * all.length);
+    all.forEach((el, i) => { el.hidden = i !== pick; });
+  })();
+</script>

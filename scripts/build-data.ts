@@ -4,6 +4,7 @@ import { buildChampionshipFiles, buildChampionshipIndex } from '../src/lib/champ
 import { buildCircuitsFile } from '../src/lib/circuitSimilarity';
 import { buildGoatsFile } from '../src/lib/goats';
 import { buildGridFile } from '../src/lib/gridSlot';
+import { buildHomeFile } from '../src/lib/home';
 import { buildForecastFiles, buildForecastIndex } from '../src/lib/forecast';
 import { buildQualifyingFiles, buildQualifyingIndex } from '../src/lib/qualifying';
 import { buildIndex, buildRaceFiles, buildSeasonFiles, loadTables } from '../src/lib/raceData';
@@ -36,6 +37,7 @@ writeFileSync(join(out, 'forecast', 'index.json'), JSON.stringify(buildForecastI
 for (const f of forecasts) writeFileSync(join(out, 'forecast', `${f.year}.json`), JSON.stringify(f));
 writeFileSync(join(out, 'goats.json'), JSON.stringify(goats));
 writeFileSync(join(out, 'grid.json'), JSON.stringify(grid));
+writeFileSync(join(out, 'home.json'), JSON.stringify(buildHomeFile({ races, seasons, circuits, championships, forecasts, goats, qualifying, grid })));
 writeFileSync(join(out, 'qualifying', 'index.json'), JSON.stringify(buildQualifyingIndex(qualifying)));
 for (const q of qualifying) writeFileSync(join(out, 'qualifying', `${q.year}.json`), JSON.stringify(q));
 

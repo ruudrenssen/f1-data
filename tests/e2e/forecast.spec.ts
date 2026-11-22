@@ -48,6 +48,6 @@ test('a race from another season falls back to the default', async ({ page }) =>
 
 test('home page links to the forecast', async ({ page }) => {
   await page.goto('/');
-  await page.locator('.cards').getByRole('link', { name: 'Race forecast' }).click();
+  await page.locator('#forecast').getByRole('link', { name: 'See the forecast' }).click();
   await expect(page).toHaveURL(/\/forecast/);
 });

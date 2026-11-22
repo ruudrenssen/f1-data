@@ -1,8 +1,8 @@
 ---
 import { Font } from 'astro:assets';
 
-interface Props { title: string }
-const { title } = Astro.props;
+interface Props { title: string; /** Full-width main without padding (home page). */ bleed?: boolean }
+const { title, bleed = false } = Astro.props;
 const links = [
   ['/lap-times', 'Lap times'],
   ['/team-progress', 'Team progression'],
@@ -70,6 +70,6 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/';
         {links.map(([href, label]) => <a href={href} aria-current={here === href ? 'page' : undefined}>{label}</a>)}
       </nav>
     </header>
-    <main><slot /></main>
+    <main class:list={{ bleed }}><slot /></main>
   </body>
 </html>
