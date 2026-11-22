@@ -87,3 +87,7 @@ export type QualiEntry = { ref: string; label: string; constructorRef: string; r
 /** thin: fewer than half of the season's races have qualifying data. */
 export type QualiFile = { year: number; totalRaces: number; thin: boolean; races: QualiRace[]; drivers: QualiEntry[]; teams: QualiEntry[] };
 export type QualiIndex = { seasons: { year: number; races: number; totalRaces: number }[] };
+
+/** One row of an all-time leaderboard. For a team, `ref` and `constructorRef` are both its constructorRef and `starts` counts races entered. */
+export type GoatEntry = { ref: string; name: string; constructorRef: string; value: number; rank: number; firstYear: number; lastYear: number; starts: number };
+export type GoatsFile = { wins: GoatEntry[]; poles: GoatEntry[]; dnfs: GoatEntry[]; driverTitles: GoatEntry[]; teamTitles: GoatEntry[]; lastCompleteSeason: number };
