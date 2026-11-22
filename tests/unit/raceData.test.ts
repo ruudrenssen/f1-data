@@ -51,8 +51,25 @@ describe('built files from the real data', () => {
     expect(races.some((r) => r.drivers.some((d) => !d.hasLaps))).toBe(true);
   });
 
-  it('only lists retirements for drivers who ran a lap', () => {
-    for (const r of races) for (const ret of r.retirements) expect(r.laps[ret.driverId]?.length).toBeGreaterThan(0);
+  it('only lists retirements for drivers who ran a lap, or on lap 0 for lap-1 retirements', () => {
+    for (const r of races) for (const ret of r.retirements) {
+      if (!r.laps[ret.driverId]) expect(ret.lap).toBe(0);
+    }
+  });
+
+  it('records grid slots and who started', () => {
+    const hu = races.find((r) => r.race.raceId === raceId(2021, 'Hungarian'))!;
+    const by = (c: string, r = hu) => r.drivers.find((d) => d.code === c)!;
+    expect(by('HAM')).toMatchObject({ grid: 1, started: true, hasLaps: true });
+    expect(by('GIO')).toMatchObject({ grid: 0, started: true });
+    expect(by('BOT')).toMatchObject({ grid: 2, started: true, hasLaps: false });
+    expect(hu.retirements).toContainEqual({ driverId: by('BOT').driverId, lap: 0, status: expect.any(String) });
+    expect(by('MAZ', abuDhabi)).toMatchObject({ started: false, hasLaps: false });
+    expect(abuDhabi.drivers.filter((d) => d.started)).toHaveLength(19);
+  });
+
+  it('never marks a non-classified-start (F, W) as started', () => {
+    for (const r of races) for (const d of r.drivers) if (!d.hasLaps && d.started) expect(r.retirements.some((x) => x.driverId === d.driverId && x.lap === 0)).toBe(true);
   });
 
   it('keeps driver codes unique within each race', () => {

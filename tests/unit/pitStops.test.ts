@@ -3,7 +3,7 @@ import { cleanStops, racePits, pitRows, seasonPitRows } from '../../src/lib/pitS
 import type { Driver, RacePits } from '../../src/lib/types';
 
 const driver = (driverId: number, constructorId: number): Driver => ({
-  driverId, code: `D${driverId}`, name: `Driver ${driverId}`, constructorId, constructorRef: `t${constructorId}`, team: `Team ${constructorId}`, hasLaps: true,
+  driverId, code: `D${driverId}`, name: `Driver ${driverId}`, constructorId, constructorRef: `t${constructorId}`, team: `Team ${constructorId}`, hasLaps: true, grid: driverId, started: true,
 });
 
 describe('cleanStops', () => {

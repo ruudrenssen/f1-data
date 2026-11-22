@@ -50,7 +50,7 @@ const BRITAIN_2021 = 1061;
 
 test('gap view is the default, referenced to the winner', async ({ page }) => {
   await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}`);
-  await expect(page.locator('#gap')).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Gap to' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#ref')).toHaveValue('830');
   await expect(page.locator('path.driver-line')).toHaveCount(5);
   await expect(page.locator('path.ref-line')).toHaveCount(1);
@@ -80,16 +80,63 @@ test('choosing a reference adds it and updates the URL', async ({ page }) => {
   await expect(page.locator('path.driver-line')).toHaveCount(1);
 });
 
-test('unchecking shows lap times', async ({ page }) => {
+test('the mode switch shows lap times', async ({ page }) => {
   await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&drivers=VER,HAM`);
-  await page.locator('#gap').uncheck();
-  await expect(page).toHaveURL(/gap=off/);
+  await page.getByRole('button', { name: 'Lap times' }).click();
+  await expect(page).toHaveURL(/mode=laps/);
   await expect(page.locator('#ref')).toBeHidden();
-  await page.locator('#gap').check();
+  await page.getByRole('button', { name: 'Gap to' }).click();
   await expect(page.locator('#ref')).toBeVisible();
-  await page.locator('#gap').uncheck();
+  await page.getByRole('button', { name: 'Lap times' }).click();
   await expect(page.locator('.y-axis .tick text').first()).toHaveText(/^\d:\d{2}\.\d{3}$/);
   for (const t of await page.locator('.y-axis .tick text').allTextContents()) expect(t).toMatch(/^\d:\d{2}\.\d{3}$/);
+});
+
+const HUNGARY_2021 = 1062;
+
+test('positions mode draws the whole field from the grid', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&mode=positions`);
+  await expect(page.getByRole('button', { name: 'Positions' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('path.driver-line')).toHaveCount(5);
+  await expect(page.locator('path.field-line')).toHaveCount(14); // 19 starters: MAZ withdrew
+  const ticks = await page.locator('.y-axis .tick text').allTextContents();
+  expect(ticks[0]).toBe('P1');
+  expect(ticks.at(-1)).toBe('P19');
+  await expect(page.locator('#ref')).toBeHidden();
+  await expect(page).toHaveURL(/mode=positions/);
+});
+
+test('positions mode: pit lane start at the back, lap-1 retirement on the grid', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${HUNGARY_2021}&mode=positions&drivers=GIO,BOT`);
+  await expect(page.locator('.start-label', { hasText: 'GIO' })).toHaveAttribute('data-position', '20');
+  await expect(page.locator('.start-label', { hasText: 'BOT' })).toHaveAttribute('data-position', '2');
+  await expect(page.locator('.retire-marker')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'BOT' })).toBeEnabled();
+});
+
+test('clicking a grey line highlights that driver', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&mode=positions&drivers=VER`);
+  await expect(page.locator('path.field-line')).toHaveCount(18);
+  await page.locator('path.field-hit').first().dispatchEvent('click');
+  await expect(page.locator('path.driver-line')).toHaveCount(2);
+  await expect(page).toHaveURL(/drivers=VER%2C[A-Z]{3}|drivers=VER,[A-Z]{3}/);
+});
+
+test('old links keep their mode', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&gap=off`);
+  await expect(page.getByRole('button', { name: 'Lap times' })).toHaveAttribute('aria-pressed', 'true');
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&gap=HAM`);
+  await expect(page.getByRole('button', { name: 'Gap to' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#ref')).toHaveValue('1');
+});
+
+test('the reference chip is not locked outside gap mode', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&mode=positions&gap=VER&drivers=VER,HAM`);
+  const ver = page.getByRole('button', { name: 'VER' });
+  await expect(ver).not.toHaveAttribute('aria-disabled', 'true');
+  await ver.click();
+  await expect(ver).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('path.driver-line')).toHaveCount(1);
 });
 
 test('switching race falls back to the winner if the reference has no laps', async ({ page }) => {
@@ -113,4 +160,17 @@ test('no retirement marker after the reference driver retired', async ({ page })
   await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&drivers=PER&gap=RUS`);
   await expect(page.locator('path.driver-line')).toHaveCount(2);
   await expect(page.locator('.retire-label', { hasText: 'Engine' })).toHaveCount(0);
+});
+
+test('positions mode keeps the grey field when no driver is picked', async ({ page }) => {
+  await page.goto(`/lap-times?season=2021&race=${ABU_DHABI_2021}&mode=positions&drivers=VER`);
+  await page.getByRole('button', { name: 'VER' }).click();
+  await expect(page.locator('path.driver-line')).toHaveCount(0);
+  await expect(page.locator('path.field-line')).toHaveCount(19);
+});
+
+test('positions mode without grid data starts at lap 1 and says so', async ({ page }) => {
+  await page.goto('/lap-times?season=2025&race=1167&mode=positions');
+  await expect(page.locator('.no-grid')).toBeVisible();
+  await expect(page.locator('.x-axis .tick text').first()).not.toHaveText('Grid');
 });

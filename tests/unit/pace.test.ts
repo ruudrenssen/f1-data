@@ -24,7 +24,7 @@ describe('cleanLaps', () => {
 
 const driver = (driverId: number, constructorId: number): Driver => ({
   driverId, code: `D${driverId}`, name: `Driver ${driverId}`, constructorId,
-  constructorRef: `team_${constructorId}`, team: `Team ${constructorId}`, hasLaps: true,
+  constructorRef: `team_${constructorId}`, team: `Team ${constructorId}`, hasLaps: true, grid: driverId, started: true,
 });
 
 describe('teamRatios', () => {

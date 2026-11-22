@@ -82,3 +82,9 @@
 .chart .qr-row:hover .qr-hit { fill: var(--line); opacity: 0.35; }
 .chart .qs-row.faded { opacity: 0.4; }
 .chart .qs-label { fill: var(--fg); font-size: 12px; }
+.chart .field-line { stroke: var(--muted); stroke-width: 1; opacity: 0.45; pointer-events: none; }
+.chart .field-hit { stroke: transparent; stroke-width: 8; cursor: pointer; }
+.chart .field-label { fill: var(--muted); font-size: 11px; display: none; pointer-events: none; }
+.chart .field-driver.hover .field-line { opacity: 1; stroke-width: 2; }
+.chart .field-driver.hover .field-label { display: inline; }
+.chart .start-label { font-size: 11px; font-weight: 600; pointer-events: none; }

@@ -5,6 +5,7 @@
   "scripts": {
     "data": "tsx scripts/build-data.ts",
     "fetch:stops": "tsx scripts/fetch-stops.ts",
+    "fetch:kaggle": "tsx scripts/fetch-kaggle.ts",
     "predev": "npm run data",
     "dev": "astro dev",
     "prebuild": "npm run data",
