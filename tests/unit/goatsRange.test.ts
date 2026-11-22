@@ -27,6 +27,8 @@ describe('GOATS for a range of seasons', () => {
     expect(b.teamTitles[0]).toMatchObject({ ref: 'ferrari', value: 16 });
     expect(b.driverTitles.reduce((s, e) => s + e.value, 0)).toBe(76);
     expect(b.wins.find((e) => e.ref === 'fangio')).toMatchObject({ starts: 51, constructorRef: 'maserati' });
+    // Moss drove two constructors' cars in one 1961 race: still one start.
+    expect(b.wins.find((e) => e.ref === 'moss')).toMatchObject({ starts: 65 });
   });
   it('the 1980s: Prost 39 wins, Senna 42 poles', () => {
     const b = aggregateGoats(f, 1980, 1989);

@@ -77,15 +77,16 @@ export function buildGoatsFile(t: Tables): GoatsFile {
     return teamIdx.get(id)!;
   };
 
-  type Acc = { wins: number; poles: number; dnfs: number; title: 0 | 1; teams: Map<number, number> };
+  type Acc = { starts: number; wins: number; poles: number; dnfs: number; title: 0 | 1; teams: Map<number, number> };
   const seasons = new Map<number, Map<number, Acc>>(allYears.map((y) => [y, new Map()]));
   const acc = (y: number, driverId: string) => {
     const m = seasons.get(y)!, i = di(driverId);
-    if (!m.has(i)) m.set(i, { wins: 0, poles: 0, dnfs: 0, title: 0, teams: new Map() });
+    if (!m.has(i)) m.set(i, { starts: 0, wins: 0, poles: 0, dnfs: 0, title: 0, teams: new Map() });
     return m.get(i)!;
   };
   for (const e of perRace.values()) {
     const a = acc(e.year, e.driverId);
+    a.starts++;
     if (e.won) a.wins++;
     if (!e.finishedOrOut) a.dnfs++;
     // A driver in two cars of one team in one race is one start for that team.
@@ -98,7 +99,7 @@ export function buildGoatsFile(t: Tables): GoatsFile {
   return {
     firstYear: allYears[0], lastYear: allYears.at(-1)!, lastCompleteSeason, drivers, teams,
     seasons: allYears.map((y) => {
-      const ds: GoatsDriverSeason[] = [...seasons.get(y)!].map(([i, a]) => [i, a.wins, a.poles, a.dnfs, a.title, [...a.teams]]);
+      const ds: GoatsDriverSeason[] = [...seasons.get(y)!].map(([i, a]) => [i, a.starts, a.wins, a.poles, a.dnfs, a.title, [...a.teams]]);
       const ts: GoatsTeamSeason[] = [...teamRaces].filter(([k]) => k.endsWith(`|${y}`))
         .map(([k, races]) => { const c = k.split('|')[0]; return [ti(c), races.size, teamTitles.has(`${c}|${y}`) ? 1 : 0]; });
       return { year: y, drivers: ds, teams: ts };

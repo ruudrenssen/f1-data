@@ -29,10 +29,10 @@ export function aggregateGoats(file: GoatsFile, from: number, to: number): GoatB
   const drivers = new Map<number, Tally>(), teams = new Map<number, Tally>();
   for (const s of file.seasons) {
     if (s.year < from || s.year > to) continue;
-    for (const [id, wins, poles, dnfs, title, teamStarts] of s.drivers) {
+    for (const [id, starts, wins, poles, dnfs, title, teamStarts] of s.drivers) {
       const t = tally(drivers, id, s.year, 4);
-      t.value[0] += wins; t.value[1] += poles; t.value[2] += dnfs; t.value[3] += title;
-      for (const [team, n] of teamStarts) { t.starts += n; t.teams.set(team, (t.teams.get(team) ?? 0) + n); }
+      t.value[0] += wins; t.value[1] += poles; t.value[2] += dnfs; t.value[3] += title; t.starts += starts;
+      for (const [team, n] of teamStarts) t.teams.set(team, (t.teams.get(team) ?? 0) + n);
     }
     for (const [id, races, title] of s.teams) {
       const t = tally(teams, id, s.year, 1);
