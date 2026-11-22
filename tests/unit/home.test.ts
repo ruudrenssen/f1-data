@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { champTeaser, forecastTeaser, headlineSeconds, heroRaces, lapGapTeaser, pitTeaser, progressTeaser, qualiTeaser } from '../../src/lib/home';
+import { buildHomeFile, latestCalendar, champTeaser, circuitTeaser, forecastTeaser, goatsTeaser, gridTeaser, headlineSeconds, heroRaces, lapGapTeaser, pitTeaser, progressTeaser, qualiTeaser } from '../../src/lib/home';
 import type { Driver, RaceFile } from '../../src/lib/types';
 import { realInputs } from '../homeReal';
 
@@ -111,5 +111,53 @@ describe('headlineSeconds', () => {
   it('spells out a whole second', () => {
     expect(headlineSeconds(1005)).toBe('a second');
     expect(headlineSeconds(-527)).toBe('0.5 s');
+  });
+});
+
+describe('gridTeaser', () => {
+  it('ranks circuits on the latest calendar by pole win %, since 2000', () => {
+    const g = gridTeaser(real.grid, real.forecasts, real.circuits)!;
+    expect(g.top.pct).toBe(71);
+    expect(g.bottom.name).toBe('Silverstone');
+    expect(g.bottom.pct).toBe(32);
+    expect(g.rows).toHaveLength(5);
+  });
+});
+
+describe('goatsTeaser', () => {
+  it('lists the top 8 race winners', () => {
+    const g = goatsTeaser(real.goats);
+    expect(g.rows).toHaveLength(8);
+    expect(g.rows[0]).toMatchObject({ name: 'Lewis Hamilton', wins: 106 });
+  });
+});
+
+describe('circuitTeaser', () => {
+  it('builds a small Monza network from the 2014–2025 similarity', () => {
+    const c = circuitTeaser(real.circuits, latestCalendar(real.forecasts, real.circuits))!;
+    expect(c.nodes.map((n) => n.ref)).not.toContain('sochi');
+    expect(c.anchor).toBe('Monza');
+    expect(c.partner.r).toBeGreaterThan(0);
+    expect(c.opposite.r).toBeLessThan(0);
+    expect(c.nodes.length).toBeLessThanOrEqual(6);
+    for (const l of c.links) expect(Math.abs(l.r)).toBeGreaterThanOrEqual(0.2);
+  });
+});
+
+describe('buildHomeFile', () => {
+  it('fills every chapter and stays small', () => {
+    const h = buildHomeFile(real);
+    for (const k of ['gap', 'progress', 'stops', 'circuits', 'champ', 'quali', 'grid', 'forecast', 'goats'] as const) expect(h[k]).not.toBeNull();
+    expect(h.hero).toHaveLength(4);
+    expect(JSON.stringify(h).length).toBeLessThan(150_000);
+  });
+});
+
+describe('buildHomeFile hero fallback', () => {
+  it('uses the latest race when none of the picks are in the data', () => {
+    const races = real.races.filter((r) => r.race.year === 2026);
+    const h = buildHomeFile({ ...real, races });
+    expect(h.hero).toHaveLength(1);
+    expect(h.hero[0].raceId).toBe(races.at(-1)!.race.raceId);
   });
 });

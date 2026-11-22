@@ -1,8 +1,10 @@
 /** Build-time teaser data for the home page: one small file with everything the chapters draw. */
+import { aggregateGoats } from './goatsRange';
+import { MIN_GRID_RACES } from './gridSlot';
 import { seasonPitRows } from './pitStops';
 import { progressRows } from './progress';
 import { teamColor } from './teamColors';
-import type { ChampionshipFile, ForecastFile, QualiFile, RaceFile, SeasonFile } from './types';
+import type { ChampionshipFile, CircuitsFile, ForecastFile, GoatsFile, GridFile, QualiFile, RaceFile, SeasonFile } from './types';
 
 /** The races the hero alternates between, in order; the first is the no-JS default. */
 export const HERO_PICKS: { raceId: number; highlight: [string, string]; line: string; story: string }[] = [
@@ -16,10 +18,10 @@ export const HERO_PICKS: { raceId: number; highlight: [string, string]; line: st
 export type HeroLine = { code: string; color: string | null; positions: number[] };
 export type HeroRace = { raceId: number; year: number; name: string; laps: number; cars: number; line: string; story: string; lines: HeroLine[] };
 
-export function heroRaces(races: RaceFile[]): HeroRace[] {
+export function heroRaces(races: RaceFile[], picks = HERO_PICKS): HeroRace[] {
   const byId = new Map(races.map((r) => [r.race.raceId, r]));
   const out: HeroRace[] = [];
-  for (const pick of HERO_PICKS) {
+  for (const pick of picks) {
     const race = byId.get(pick.raceId);
     if (!race) continue;
     const runners = race.drivers.filter((d) => race.laps[d.driverId]?.length);
@@ -164,12 +166,123 @@ export function forecastTeaser(files: ForecastFile[]): ForecastTeaser | null {
   const next = f.rounds.find((r) => !r.done);
   const r = next ?? f.rounds.at(-1)!;
   if (!r.teams.length) return null;
-  const fav = [...r.drivers].sort((a, b) => b.chances.win - a.chances.win)[0];
+  const fav = [...r.drivers].filter((d) => d.chances).sort((a, b) => b.chances!.win - a.chances!.win)[0];
   return {
     year: f.year, round: r.round, raceId: r.raceId, circuit: r.circuit, upcoming: !!next,
-    favourite: { name: fav?.name ?? '', win: fav?.chances.win ?? 0 },
+    favourite: { name: fav?.name ?? '', win: fav?.chances?.win ?? 0 },
     rows: r.teams
       .map((t) => ({ ...bar(t, Math.round(t.formMs + t.nudgeMs)), lowMs: Math.round(t.lowMs), highMs: Math.round(t.highMs) }))
       .sort((a, b) => a.ms - b.ms),
+  };
+}
+
+export type CircuitTeaser = { anchor: string; partner: { name: string; r: number }; opposite: { name: string; r: number };
+  nodes: { ref: string; name: string; family: 'anchor' | 'opposite' }[]; links: { a: string; b: string; r: number }[] };
+export const CIRCUIT_ANCHOR = 'monza';
+export const MIN_LINK_R = 0.2;
+
+/** Monza's circle in the 2014–2025 similarity: its two closest partners and its opposite, plus each partner's own closest partner. */
+export function circuitTeaser(file: CircuitsFile, calendar: Set<string> = new Set()): CircuitTeaser | null {
+  const p = file.periods.find((x) => x.id === '2014') ?? file.periods[0];
+  const idx = new Map(p.circuits.map((c, i) => [c.ref, i]));
+  const a = idx.get(CIRCUIT_ANCHOR);
+  if (p == null || a == null) return null;
+  const r = (i: number, j: number) => p.r[i][j];
+  const partners = (i: number, sign: 1 | -1, skip: Set<number>) => p.circuits.map((_, j) => j)
+    .filter((j) => j !== i && !skip.has(j) && (calendar.size === 0 || calendar.has(p.circuits[j].ref)) && r(i, j) != null && sign * r(i, j)! > 0)
+    .sort((x, y) => sign * (r(i, y)! - r(i, x)!));
+  const pos = partners(a, 1, new Set()).filter((j) => r(a, j)! >= MIN_LINK_R).slice(0, 2);
+  const neg = partners(a, -1, new Set(pos))[0];
+  if (!pos.length || neg == null) return null;
+  const chosen = [a, ...pos, neg];
+  const fam = new Map<number, 'anchor' | 'opposite'>(chosen.map((i) => [i, i === neg ? 'opposite' : 'anchor']));
+  for (const j of pos) {
+    const k = partners(j, 1, new Set(chosen))[0];
+    if (k != null && chosen.length < 6 && r(j, k)! >= MIN_LINK_R) { chosen.push(k); fam.set(k, 'anchor'); }
+  }
+  const k = partners(neg, 1, new Set(chosen))[0];
+  if (k != null && chosen.length < 6 && r(neg, k)! >= MIN_LINK_R) { chosen.push(k); fam.set(k, 'opposite'); }
+  const links: CircuitTeaser['links'] = [];
+  for (let x = 0; x < chosen.length; x++) for (let y = x + 1; y < chosen.length; y++) {
+    const v = r(chosen[x], chosen[y]);
+    if (v != null && Math.abs(v) >= MIN_LINK_R) links.push({ a: p.circuits[chosen[x]].ref, b: p.circuits[chosen[y]].ref, r: Math.round(v * 100) / 100 });
+  }
+  const name = (i: number) => p.circuits[i].name;
+  return {
+    anchor: name(a),
+    partner: { name: name(pos[0]), r: Math.round(r(a, pos[0])! * 100) / 100 },
+    opposite: { name: name(neg), r: Math.round(r(a, neg)! * 100) / 100 },
+    nodes: chosen.map((i) => ({ ref: p.circuits[i].ref, name: name(i), family: fam.get(i)! })),
+    links,
+  };
+}
+
+/** Circuit refs of the latest forecast season's calendar (2014+ circuits only); empty when unknown. */
+export function latestCalendar(forecasts: ForecastFile[], circuits: CircuitsFile): Set<string> {
+  const refById = new Map(circuits.periods.flatMap((x) => x.circuits).map((c) => [c.circuitId, c.ref]));
+  const latest = [...forecasts].sort((a, b) => b.year - a.year)[0];
+  return new Set((latest?.rounds ?? []).map((r) => refById.get(r.circuitId)).filter((x): x is string => !!x));
+}
+
+export type GridRow = { name: string; pct: number; races: number };
+export type GridTeaser = { period: string; rows: GridRow[]; top: GridRow; bottom: GridRow };
+
+/** Pole win % since 2000 for circuits on the latest calendar with enough races: top 4 and the lowest. */
+export function gridTeaser(file: GridFile, forecasts: ForecastFile[], circuits: CircuitsFile): GridTeaser | null {
+  const p = file.periods.find((x) => x.id === '2000');
+  if (!p) return null;
+  const calendar = latestCalendar(forecasts, circuits);
+  const ranked = p.circuits
+    .filter((c) => c.races >= MIN_GRID_RACES && (calendar.size === 0 || calendar.has(c.ref)))
+    .map((c) => ({ c, pole: c.slots.find((s) => s.slot === 1) }))
+    .filter((x) => x.pole && x.pole.starts > 0)
+    .map((x) => ({ name: x.c.name, pct: Math.round((100 * x.pole!.wins) / x.pole!.starts), races: x.c.races }))
+    .sort((a, b) => b.pct - a.pct || b.races - a.races);
+  if (ranked.length < 2) return null;
+  const top = ranked[0];
+  const bottom = ranked.at(-1)!;
+  return { period: p.id, rows: [...ranked.slice(0, Math.min(4, ranked.length - 1)), bottom], top, bottom };
+}
+
+export type GoatsTeaser = { rows: { name: string; color: string; wins: number }[] };
+
+export function goatsTeaser(file: GoatsFile): GoatsTeaser {
+  return { rows: aggregateGoats(file, file.firstYear, file.lastYear).wins.slice(0, 8).map((e) => ({ name: e.name, color: teamColor(e.constructorRef), wins: e.value })) };
+}
+
+export type HomeFile = {
+  /** Last season in the data (for "Seventy-seven seasons"). */
+  lastYear: number;
+  hero: HeroRace[]; gap: GapTeaser | null; progress: ProgressTeaser | null; stops: PitTeaser | null; circuits: CircuitTeaser | null;
+  champ: ChampTeaser | null; quali: QualiTeaser | null; grid: GridTeaser | null; forecast: ForecastTeaser | null; goats: GoatsTeaser;
+};
+export const GAP_RACE_ID = 1073;
+export const CHAMP_YEAR = 2021;
+
+export function buildHomeFile(input: { races: RaceFile[]; seasons: SeasonFile[]; circuits: CircuitsFile; championships: ChampionshipFile[];
+  forecasts: ForecastFile[]; goats: GoatsFile; qualifying: QualiFile[]; grid: GridFile }): HomeFile {
+  const gapRace = input.races.find((r) => r.race.raceId === GAP_RACE_ID);
+  const champ = input.championships.find((c) => c.year === CHAMP_YEAR);
+  let hero = heroRaces(input.races);
+  if (!hero.length) {
+    // None of the picks are in the data (e.g. another dataset): fall back to the latest race, winner and runner-up lit.
+    const last = [...input.races].reverse().find((r) => r.drivers.filter((d) => r.laps[d.driverId]?.length).length >= 2);
+    if (last) {
+      const [w, s] = last.drivers.filter((d) => last.laps[d.driverId]?.length);
+      hero = heroRaces([last], [{ raceId: last.race.raceId, highlight: [w.code, s.code], line: 'Every lap counts.', story: `${last.race.year} ${last.race.name}, the latest race in the data.` }]);
+    }
+  }
+  return {
+    lastYear: Math.max(...input.races.map((r) => r.race.year)),
+    hero,
+    gap: gapRace ? lapGapTeaser(gapRace) : null,
+    progress: progressTeaser(input.seasons, input.races),
+    stops: pitTeaser(input.races, input.seasons, input.goats.lastCompleteSeason),
+    circuits: circuitTeaser(input.circuits, latestCalendar(input.forecasts, input.circuits)),
+    champ: champ ? champTeaser(champ) : null,
+    quali: qualiTeaser(input.qualifying),
+    grid: gridTeaser(input.grid, input.forecasts, input.circuits),
+    forecast: forecastTeaser(input.forecasts),
+    goats: goatsTeaser(input.goats),
   };
 }
