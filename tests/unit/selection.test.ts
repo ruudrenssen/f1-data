@@ -199,3 +199,13 @@ describe('lap chart mode', () => {
     expect(parseMode('gap', 'off')).toBe('gap');
   });
 });
+
+describe('eligible drivers', () => {
+  const started = (dr: Driver) => dr.started || dr.driverId === 2;
+  it('positions mode can pick a starter without laps', () => {
+    expect(pickDrivers(['DNS'], race)).toEqual([1, 3]);
+    expect(pickDrivers(['DNS'], race, 2, started)).toEqual([2]);
+    expect(carryDrivers([2], race, 2, started)).toEqual([2]);
+    expect(carryDrivers([2], race)).toEqual([1, 3]);
+  });
+});

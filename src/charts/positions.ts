@@ -4,7 +4,8 @@ import { assignTeamColors } from '../lib/teamColors';
 import { formatGain, placesGained, positionSeries, type PositionPoint } from '../lib/positions';
 import { secondDrivers } from './lapTimes';
 
-const margin = { top: 28, right: 48, bottom: 36, left: 48 };
+// Wide left margin: start labels (driver codes) sit left of the P1..Pn tick labels.
+const margin = { top: 28, right: 48, bottom: 36, left: 84 };
 
 /**
  * Running position of every starter per lap, from the grid (lap 0). Selected drivers in team colour,
@@ -46,7 +47,7 @@ export function renderPositions(el: HTMLElement, race: RaceFile, driverIds: numb
   g.append('g').attr('class', 'x-axis').attr('transform', `translate(0,${innerH})`)
     .call(d3.axisBottom(x).ticks(Math.min(maxLap, Math.floor(innerW / 50))).tickFormat((v) => (+v === 0 ? 'Grid' : d3.format('d')(+v))).tickSizeOuter(0));
   g.append('g').attr('class', 'y-axis')
-    .call(d3.axisLeft(y).tickValues(dense ? places.filter((p) => p === 1 || p % 5 === 0) : places).tickFormat((v) => `P${v}`).tickSize(-innerW))
+    .call(d3.axisLeft(y).tickValues(dense ? places.filter((p) => p === 1 || p % 5 === 0 || p === starters) : places).tickFormat((v) => `P${v}`).tickSize(-innerW))
     .call((a) => a.select('.domain').remove());
   g.append('text').attr('class', 'axis-title').attr('x', 0).attr('y', -12).text('Position');
   g.append('text').attr('class', 'axis-title').attr('x', innerW).attr('y', innerH + 30).attr('text-anchor', 'end').text('Lap');
@@ -101,7 +102,7 @@ export function renderPositions(el: HTMLElement, race: RaceFile, driverIds: numb
     const first = pts[0];
     const last = pts.at(-1)!;
     layer.append('text').attr('class', 'start-label').attr('data-position', first.position)
-      .attr('x', -6).attr('y', y(first.position) + 4).attr('text-anchor', 'end').attr('fill', color).text(d.code);
+      .attr('x', -40).attr('y', y(first.position) + 4).attr('text-anchor', 'end').attr('fill', color).text(d.code);
     layer.append('text').attr('class', 'end-label').attr('data-position', last.position)
       .attr('x', x(last.lap) + 6).attr('y', y(last.position) + 4).text(d.code);
 

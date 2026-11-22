@@ -1,4 +1,4 @@
-import type { ChampEntry, ChampRound, ChampionshipIndex, CircuitsFile, ForecastFile, ForecastIndex, IndexFile, QualiFile, QualiIndex, RaceFile } from './types';
+import type { ChampEntry, Driver, ChampRound, ChampionshipIndex, CircuitsFile, ForecastFile, ForecastIndex, IndexFile, QualiFile, QualiIndex, RaceFile } from './types';
 
 const int = (v: string | null) => (v != null && /^\d+$/.test(v) ? Number(v) : null);
 
@@ -13,8 +13,12 @@ export function parseLapSelection(params: URLSearchParams, index: IndexFile): { 
 }
 
 /** Driver ids for the requested codes; unknown codes and drivers without laps are dropped. */
-export function pickDrivers(codes: string[], race: Pick<RaceFile, 'drivers'>, fallbackCount = 2): number[] {
-  const withLaps = race.drivers.filter((d) => d.hasLaps);
+/** Who can be picked: drivers with laps, or (positions mode) everyone who started. */
+export type Eligible = (d: Driver) => boolean;
+const hasLaps: Eligible = (d) => d.hasLaps;
+
+export function pickDrivers(codes: string[], race: Pick<RaceFile, 'drivers'>, fallbackCount = 2, eligible: Eligible = hasLaps): number[] {
+  const withLaps = race.drivers.filter(eligible);
   const picked = codes.map((c) => withLaps.find((d) => d.code === c)?.driverId).filter((id): id is number => id != null);
   return picked.length ? [...new Set(picked)] : withLaps.slice(0, fallbackCount).map((d) => d.driverId);
 }
@@ -30,9 +34,9 @@ export function parseProgressSelection(params: URLSearchParams, index: IndexFile
 }
 
 /** Keeps the selection when switching races: matched by driverId, since derived codes differ per race. */
-export function carryDrivers(prevIds: number[], race: Pick<RaceFile, 'drivers'>, fallbackCount = 2): number[] {
-  const ids = prevIds.filter((id) => race.drivers.some((d) => d.driverId === id && d.hasLaps));
-  return ids.length ? ids : pickDrivers([], race, fallbackCount);
+export function carryDrivers(prevIds: number[], race: Pick<RaceFile, 'drivers'>, fallbackCount = 2, eligible: Eligible = hasLaps): number[] {
+  const ids = prevIds.filter((id) => race.drivers.some((d) => d.driverId === id && eligible(d)));
+  return ids.length ? ids : pickDrivers([], race, fallbackCount, eligible);
 }
 
 export type PitSelection = { season: number; race: number | 'season' };

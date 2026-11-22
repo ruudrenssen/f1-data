@@ -8,38 +8,51 @@ import '../styles/chart.css';
     <label>Season <select id="season"></select></label>
     <label>Race <select id="race"></select></label>
     <div class="gap-control">
-      <label class="check"><input type="checkbox" id="gap" checked> Show as gap to</label>
+      <div class="toggle" role="group" aria-label="Show">
+        <button type="button" data-mode="laps" aria-pressed="false">Lap times</button>
+        <button type="button" data-mode="gap" aria-pressed="true">Gap to</button>
+        <button type="button" data-mode="positions" aria-pressed="false">Positions</button>
+      </div>
       <select id="ref" aria-label="Reference driver"></select>
     </div>
   </div>
   <div class="chips" id="drivers" aria-label="Drivers"></div>
   <div class="chart" id="chart"></div>
-  <p class="muted">With “Show as gap to” on, each line is the driver's total race time minus the reference driver's: below the reference driver's line means behind. Shaded bands are laps run under the safety car, VSC or a red flag, detected from the field's lap times. Laps slower than the top of the chart are marked ▲. Dashed lines are the second driver of a team.</p>
+  <p class="muted">Positions shows every driver's place on each lap, starting from the grid (grey lines are the drivers you haven't picked; click one to highlight it). With “Gap to”, each line is the driver's total race time minus the reference driver's: below the reference driver's line means behind. Shaded bands are laps run under the safety car, VSC or a red flag, detected from the field's lap times. Laps slower than the top of the chart are marked ▲. Dashed lines are the second driver of a team.</p>
 </Base>
+
+<style>
+  .toggle { display: inline-flex; min-height: var(--control-h); border: 1px solid var(--line); border-radius: var(--control-radius); overflow: hidden; }
+  .toggle button { font: inherit; font-size: 0.95rem; padding: 0 1rem; border: 0; background: var(--card); color: var(--fg); cursor: pointer; }
+  .toggle button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+</style>
 
 <script>
   import { fetchIndex, fetchRace } from '../lib/data';
-  import { carryDrivers, carryReference, parseGap, parseLapSelection, pickDrivers, winner, withReference } from '../lib/selection';
+  import { carryDrivers, carryReference, parseGap, parseLapSelection, parseMode, pickDrivers, winner, withReference, type LapMode } from '../lib/selection';
   import { renderLapTimes } from '../charts/lapTimes';
+  import { renderPositions } from '../charts/positions';
   import { assignTeamColors } from '../lib/teamColors';
-  import type { IndexFile, RaceFile } from '../lib/types';
+  import type { Driver, IndexFile, RaceFile } from '../lib/types';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const seasonSel = $<HTMLSelectElement>('season');
   const raceSel = $<HTMLSelectElement>('race');
   const chips = $<HTMLDivElement>('drivers');
   const chart = $<HTMLDivElement>('chart');
-  const gapBox = $<HTMLInputElement>('gap');
+  const modeButtons = [...document.querySelectorAll<HTMLButtonElement>('.toggle button')];
   const refSel = $<HTMLSelectElement>('ref');
 
   let index: IndexFile;
   let race: RaceFile | null = null;
   let selected: number[] = [];
-  /** Reference driver in gap mode; null = lap-time mode. */
+  let mode: LapMode = 'gap';
+  /** Reference driver for gap mode; remembered while another mode is shown. */
   let refId: number | null = null;
-  /** Last reference used, remembered while the box is unchecked. */
-  let prevRef: number | null = null;
-  const fallbackCount = () => (gapBox.checked ? 5 : 2);
+  const gapRef = () => (mode === 'gap' ? refId : null);
+  const fallbackCount = () => (mode === 'laps' ? 2 : 5);
+  /** Positions mode can also show drivers who retired on lap 1 (no laps, but a grid slot). */
+  const eligible = () => (mode === 'positions' ? (d: Driver) => d.started : (d: Driver) => d.hasLaps);
   const code = (id: number) => race!.drivers.find((d) => d.driverId === id)!.code;
 
   const fail = (msg: string) => { chart.innerHTML = `<p class="error">${msg}</p>`; };
@@ -48,7 +61,8 @@ import '../styles/chart.css';
     const p = new URLSearchParams({ season: seasonSel.value, race: raceSel.value });
     if (race) {
       p.set('drivers', selected.map(code).join(','));
-      p.set('gap', refId != null ? code(refId) : 'off');
+      p.set('mode', mode);
+      if (refId != null) p.set('gap', code(refId));
     }
     history.replaceState(null, '', `?${p}`);
   }
@@ -64,9 +78,9 @@ import '../styles/chart.css';
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip';
-      b.disabled = !d.hasLaps;
-      const isRef = d.driverId === refId;
-      b.title = isRef ? `Reference driver: ${d.name} (${d.team})` : d.hasLaps ? `${d.name} (${d.team})` : `${d.name}: no laps`;
+      b.disabled = !eligible()(d);
+      const isRef = d.driverId === gapRef();
+      b.title = isRef ? `Reference driver: ${d.name} (${d.team})` : eligible()(d) ? `${d.name} (${d.team})` : `${d.name}: ${mode === "positions" ? "did not start" : "no laps"}`;
       b.setAttribute('aria-pressed', String(selected.includes(d.driverId)));
       if (isRef) { b.classList.add('ref'); b.setAttribute('aria-disabled', 'true'); }
       const sw = document.createElement('span');
@@ -86,21 +100,37 @@ import '../styles/chart.css';
   function draw() {
     if (!race) return;
     if (!selected.length) { chart.innerHTML = '<p class="muted">Pick one or more drivers.</p>'; return; }
-    renderLapTimes(chart, race, selected, refId);
+    if (mode === 'positions') {
+      renderPositions(chart, race, selected, (id) => {
+        if (!selected.includes(id)) selected = [...selected, id];
+        drawChips(); draw(); updateUrl();
+      });
+    } else renderLapTimes(chart, race, selected, gapRef());
   }
 
   function fillRefs() {
     refSel.replaceChildren(...race!.drivers.filter((d) => d.hasLaps)
       .map((d) => new Option(`${d.code} – ${d.name}`, String(d.driverId), false, d.driverId === refId)));
-    refSel.disabled = !gapBox.checked;
-    refSel.hidden = !gapBox.checked;
+    refSel.disabled = mode !== 'gap';
+    refSel.hidden = mode !== 'gap';
   }
 
-  function setRef(id: number | null) {
+  function showMode() {
+    for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+  }
+
+  function setRef(id: number) {
     refId = id;
-    if (id != null) prevRef = id;
-    selected = withReference(selected, refId);
+    selected = withReference(selected, gapRef());
     fillRefs(); drawChips(); draw(); updateUrl();
+  }
+
+  function setMode(m: LapMode) {
+    mode = m;
+    showMode();
+    // Drivers without a chip in this mode drop out; an empty selection falls back to the default.
+    selected = carryDrivers(selected, race!, fallbackCount(), eligible());
+    setRef(refId ?? winner(race!));
   }
 
   /** `keep` is either codes from the URL (first load) or driver ids carried over from the previous race. */
@@ -113,15 +143,9 @@ import '../styles/chart.css';
       refSel.replaceChildren();
       return fail("Couldn't load data for this race.");
     }
-    if ('codes' in keep) {
-      refId = parseGap(keep.gap, race);
-      gapBox.checked = refId != null;
-    } else {
-      refId = gapBox.checked ? carryReference(prevRef ?? winner(race), race) : null;
-    }
-    if (refId != null) prevRef = refId;
-    selected = 'codes' in keep ? pickDrivers(keep.codes, race, fallbackCount()) : carryDrivers(keep.ids, race, fallbackCount());
-    selected = withReference(selected, refId);
+    refId = 'codes' in keep ? parseGap(keep.gap, race) ?? winner(race) : carryReference(refId ?? winner(race), race);
+    selected = 'codes' in keep ? pickDrivers(keep.codes, race, fallbackCount(), eligible()) : carryDrivers(keep.ids, race, fallbackCount(), eligible());
+    selected = withReference(selected, gapRef());
     fillRefs(); drawChips(); draw(); updateUrl();
   }
 
@@ -129,6 +153,8 @@ import '../styles/chart.css';
     try { index = await fetchIndex(); } catch { return fail("Couldn't load the race list."); }
     const params = new URLSearchParams(location.search);
     const { season, raceId } = parseLapSelection(params, index);
+    mode = parseMode(params.get('mode'), params.get('gap'));
+    showMode();
     seasonSel.replaceChildren(...[...index.seasons].reverse().map((s) => new Option(String(s.year), String(s.year), false, s.year === season)));
     fillRaces(season, raceId);
     await loadRace(raceId, { codes: (params.get('drivers') ?? '').split(',').filter(Boolean), gap: params.get('gap') });
@@ -139,10 +165,7 @@ import '../styles/chart.css';
       fillRaces(s.year, last);
       loadRace(last, { ids: selected });
     });
-    gapBox.addEventListener('change', () => {
-      if (!race) return;
-      setRef(gapBox.checked ? carryReference(prevRef ?? winner(race), race) : null);
-    });
+    for (const b of modeButtons) b.addEventListener('click', () => { if (race) setMode(b.dataset.mode as LapMode); });
     refSel.addEventListener('change', () => setRef(Number(refSel.value)));
     raceSel.addEventListener('change', () => {
       loadRace(Number(raceSel.value), { ids: selected });
