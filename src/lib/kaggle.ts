@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 /** CSVs we produce ourselves; a dataset download must never overwrite them. */
 export const OWN_FILES = new Set(['stationary_stops.csv']);
 
-/** Reads every file in a zip archive (stored or deflated entries; no zip64). Keys are paths inside the zip. */
+/** Reads every file in a zip archive (stored or deflated entries, zip64 included). Keys are paths inside the zip. */
 export function unzip(buf: Buffer): Map<string, Buffer> {
   // End of central directory: signature 0x06054b50, searched backwards past an optional comment.
   let eocd = -1;
@@ -14,21 +14,41 @@ export function unzip(buf: Buffer): Map<string, Buffer> {
     if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   }
   if (eocd < 0) throw new Error('not a zip file');
-  const count = buf.readUInt16LE(eocd + 10);
+  let count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
+  // Zip64: a locator (0x07064b50) just before the EOCD points at the zip64 EOCD record (0x06064b50).
+  const loc = eocd - 20;
+  if (loc >= 0 && buf.readUInt32LE(loc) === 0x07064b50) {
+    const z = Number(buf.readBigUInt64LE(loc + 8));
+    if (buf.readUInt32LE(z) !== 0x06064b50) throw new Error('bad zip64 end of central directory');
+    count = Number(buf.readBigUInt64LE(z + 32));
+    p = Number(buf.readBigUInt64LE(z + 48));
+  }
   const files = new Map<string, Buffer>();
   for (let n = 0; n < count; n++) {
     if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('bad zip central directory');
     const method = buf.readUInt16LE(p + 10);
-    const compSize = buf.readUInt32LE(p + 20);
+    let compSize = buf.readUInt32LE(p + 20);
+    const size = buf.readUInt32LE(p + 24);
     const nameLen = buf.readUInt16LE(p + 28);
     const extraLen = buf.readUInt16LE(p + 30);
     const commentLen = buf.readUInt16LE(p + 32);
-    const local = buf.readUInt32LE(p + 42);
+    let local = buf.readUInt32LE(p + 42);
     const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    if (size === 0xffffffff || compSize === 0xffffffff || local === 0xffffffff) {
+      // Zip64 extra field (id 1) holds the 8-byte values, only for fields set to 0xffffffff, in this order.
+      const extraEnd = p + 46 + nameLen + extraLen;
+      let e = p + 46 + nameLen;
+      while (e + 4 <= extraEnd && buf.readUInt16LE(e) !== 1) e += 4 + buf.readUInt16LE(e + 2);
+      if (e + 4 > extraEnd) throw new Error(`zip64 entry without zip64 extra field: ${name}`);
+      let q = e + 4;
+      if (size === 0xffffffff) q += 8;
+      if (compSize === 0xffffffff) { compSize = Number(buf.readBigUInt64LE(q)); q += 8; }
+      if (local === 0xffffffff) local = Number(buf.readBigUInt64LE(q));
+    }
     p += 46 + nameLen + extraLen + commentLen;
-    if (compSize === 0xffffffff || local === 0xffffffff) throw new Error(`zip64 entry not supported: ${name}`);
     if (name.endsWith('/')) continue;
+    if (buf.readUInt32LE(local) !== 0x04034b50) throw new Error(`bad zip local header: ${name}`);
     const dataStart = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const raw = buf.subarray(dataStart, dataStart + compSize);
     if (method === 0) files.set(name, Buffer.from(raw));
