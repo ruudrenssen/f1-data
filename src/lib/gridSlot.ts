@@ -25,7 +25,7 @@ const counts = (a: Acc): SlotCounts[] =>
   a.starts.map((s, i) => ({ slot: i + 1, starts: s.size, wins: a.wins[i].size, podiums: a.podiums[i].size }));
 
 export function buildGridFile(t: Tables): GridFile {
-  const races = new Map(t.races.map((r) => [r.raceId!, { year: num(r.year)!, circuitId: r.circuitId! }]));
+  const races = new Map(t.races.map((r) => [r.raceId!, { year: num(r.year)!, circuitId: r.circuitId!, name: r.name! }]));
   const circuits = new Map(t.circuits.map((c) => [c.circuitId!, c]));
   const drivers = new Map(t.drivers.map((d) => [d.driverId!, `${d.forename} ${d.surname}`]));
 
@@ -43,7 +43,7 @@ export function buildGridFile(t: Tables): GridFile {
       if (!grid || grid < 1) continue;
       const pos = num(r.positionOrder);
       if (pos === 1 && (!a.best || grid > a.best.slot || (grid === a.best.slot && race.year >= a.best.year)))
-        a.best = { slot: grid, year: race.year, driver: drivers.get(r.driverId!) ?? '' };
+        a.best = { slot: grid, year: race.year, driver: drivers.get(r.driverId!) ?? '', race: race.name };
       if (grid > SLOTS) continue;
       for (const x of [a, all]) {
         x.starts[grid - 1].add(r.raceId!);

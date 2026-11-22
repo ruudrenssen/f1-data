@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { buildGridFile, MIN_GRID_RACES } from '../../src/lib/gridSlot';
-import { periodAverage, rankCircuits, slotPoints } from '../../src/lib/gridView';
+import { periodAverage, rankCircuits, slotPoints, slotSeries } from '../../src/lib/gridView';
 import { loadTables } from '../../src/lib/raceData';
 import { wilson } from '../../src/lib/stats';
 import type { GridFile, GridPeriod, SlotCounts } from '../../src/lib/types';
@@ -45,6 +45,12 @@ describe('gridView on synthetic data', () => {
     const atAvg = { ...period, overall: slots({ 1: { starts: 1e6, wins: rows[0].lo * 1e6 } }) };
     expect(rankCircuits(atAvg, 'win')[0].standout).toBeNull();
   });
+  it('slotSeries keeps a gap where a slot has no starts', () => {
+    const s = slotSeries(slots({ 7: { starts: 0 } }), 'win');
+    expect(s).toHaveLength(10);
+    expect(s[6]).toBeNull();
+    expect(s[5]).toMatchObject({ slot: 6 });
+  });
   it('slotPoints omits slots without starts', () => {
     const pts = slotPoints(slots({ 7: { starts: 0 } }), 'win');
     expect(pts.map((p) => p.slot)).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 10]);
@@ -75,8 +81,8 @@ describe('grid file from the real data', () => {
   });
   it('all time', () => {
     expect(period('all').overall[0]).toMatchObject({ starts: 1167, wins: 510 });
-    expect(circuit('all', 'monaco').furthestWinner).toEqual({ slot: 14, year: 1996, driver: 'Olivier Panis' });
-    expect(circuit('2014', 'hungaroring').furthestWinner).toEqual({ slot: 10, year: 2022, driver: 'Max Verstappen' });
+    expect(circuit('all', 'monaco').furthestWinner).toEqual({ slot: 14, year: 1996, driver: 'Olivier Panis', race: 'Monaco Grand Prix' });
+    expect(circuit('2014', 'hungaroring').furthestWinner).toEqual({ slot: 10, year: 2022, driver: 'Max Verstappen', race: 'Hungarian Grand Prix' });
   });
   it('every circuit has at least 8 races and 10 slots', () => {
     for (const p of g.periods) for (const c of p.circuits) {

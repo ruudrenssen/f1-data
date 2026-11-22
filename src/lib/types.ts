@@ -95,8 +95,8 @@ export type GoatEntry = { ref: string; name: string; constructorRef: string; val
 export type GoatsFile = { wins: GoatEntry[]; poles: GoatEntry[]; dnfs: GoatEntry[]; driverTitles: GoatEntry[]; teamTitles: GoatEntry[]; lastCompleteSeason: number };
 
 export type SlotCounts = { slot: number; starts: number; wins: number; podiums: number };
-/** driver = "Forename Surname". */
-export type GridWinner = { slot: number; year: number; driver: string };
+/** driver = "Forename Surname"; race = the GP name that year ("Monaco Grand Prix"). */
+export type GridWinner = { slot: number; year: number; driver: string; race: string };
 export type GridCircuit = { ref: string; name: string; races: number; slots: SlotCounts[]; furthestWinner: GridWinner | null };
 export type GridPeriod = { id: string; label: string; from: number; races: number; overall: SlotCounts[]; circuits: GridCircuit[] };
 export type GridFile = { periods: GridPeriod[] };

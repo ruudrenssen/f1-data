@@ -33,7 +33,7 @@ import '../styles/chart.css';
   .grid-panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 1rem; min-width: 0; position: sticky; top: 1rem; }
   .grid-panel[hidden] { display: none; }
   .ranking { --above: #e10600; --below: #2f7fd8; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.75rem; min-width: 0; }
-  .grid-panel, .legend-line { --above: #e10600; --below: #2f7fd8; --win: #e10600; --podium: #2f7fd8; }
+  .grid-panel, .legend-line { --above: #e10600; --below: #2f7fd8; --win: var(--fg); --podium: #e8a317; }
   .ranking :global(.grid-list) { display: flex; flex-direction: column; }
   .ranking :global(.grid-head), .ranking :global(.grid-row) { display: grid; grid-template-columns: minmax(5.5rem, 9rem) minmax(0, 1fr); column-gap: 0.75rem; align-items: center; }
   .ranking :global(.grid-head) { font-size: 0.8rem; color: var(--muted); padding: 0.2rem 0.25rem 0.6rem; }
@@ -70,8 +70,10 @@ import '../styles/chart.css';
   .grid-panel :global(.slot-legend) { font-size: 0.8rem; margin: 0.5rem 0 0.25rem; }
   .grid-panel :global(.slot-furthest) { margin: 0.25rem 0 0; font-weight: 600; }
   :global(.key) { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 0.3rem 0 0.4rem; vertical-align: -1px; }
-  :global(.key.above), :global(.key.win) { background: var(--above, #e10600); }
-  :global(.key.below), :global(.key.podium) { background: var(--below, #2f7fd8); }
+  :global(.key.above) { background: var(--above, #e10600); }
+  :global(.key.below) { background: var(--below, #2f7fd8); }
+  :global(.key.win) { background: var(--win); }
+  :global(.key.podium) { background: var(--podium); }
 </style>
 
 <script>
@@ -105,12 +107,19 @@ import '../styles/chart.css';
       for (const m of ['win', 'podium'] as const) $(`measure-${m}`).setAttribute('aria-pressed', String(sel.measure === m));
       drawGridRanking($('ranking'), rankCircuits(p, sel.measure), periodAverage(p, sel.measure), {
         measure: sel.measure, selected: sel.circuit,
-        onSelect: (ref) => update({ circuit: ref === sel.circuit ? null : ref }),
+        onSelect: (ref) => { update({ circuit: ref === sel.circuit ? null : ref }); revealPanel(); },
       });
       const c = sel.circuit ? p.circuits.find((x) => x.ref === sel.circuit) : undefined;
       panel.hidden = !c;
       if (c) drawGridSlots(panel, c, p);
       else panel.replaceChildren();
+    }
+
+    /** On one-column layouts the panel sits below the whole ranking: bring it into view when a circuit opens. */
+    function revealPanel() {
+      if (panel.hidden) return;
+      const r = panel.getBoundingClientRect();
+      if (r.top > innerHeight || r.bottom < 0) panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
 
     periodSel.addEventListener('change', () => update({ period: periodSel.value }));

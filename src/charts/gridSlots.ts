@@ -1,5 +1,5 @@
 import * as d3 from 'd3';
-import { slotPoints, type Measure, type SlotPoint } from '../lib/gridView';
+import { slotPoints, slotSeries, type Measure, type SlotPoint } from '../lib/gridView';
 import type { GridCircuit, GridPeriod } from '../lib/types';
 import { pct } from './gridRanking';
 
@@ -38,12 +38,12 @@ export function drawGridSlots(el: HTMLElement, circuit: GridCircuit, period: Gri
   svg.append('g').attr('transform', `translate(${margin.left},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format('.0%')).tickSize(-(width - margin.left - margin.right)))
     .call((g) => g.select('.domain').remove());
   const tooltip = d3.select(chart).append('div').attr('class', 'tooltip').style('opacity', 0);
-  const line = d3.line<SlotPoint>().x((p) => x(p.slot)!).y((p) => y(p.pct));
+  const line = d3.line<SlotPoint | null>().defined((p) => p !== null).x((p) => x(p!.slot)!).y((p) => y(p!.pct));
 
   for (const s of SERIES) {
-    svg.append('path').datum(slotPoints(period.overall, s.m)).attr('class', `slot-line overall ${s.cls}`).attr('d', line);
+    svg.append('path').datum(slotSeries(period.overall, s.m)).attr('class', `slot-line overall ${s.cls}`).attr('d', line);
     const pts = slotPoints(circuit.slots, s.m);
-    svg.append('path').datum(pts).attr('class', `slot-line ${s.cls}`).attr('d', line);
+    svg.append('path').datum(slotSeries(circuit.slots, s.m)).attr('class', `slot-line ${s.cls}`).attr('d', line);
     const g = svg.append('g');
     for (const p of pts) {
       const cx = x(p.slot)!;
@@ -65,7 +65,7 @@ export function drawGridSlots(el: HTMLElement, circuit: GridCircuit, period: Gri
   const furthest = document.createElement('p');
   furthest.className = 'slot-furthest';
   const w = circuit.furthestWinner;
-  if (w) furthest.textContent = `Furthest back to win: P${w.slot}, ${w.driver}, ${w.year}`;
+  if (w) furthest.textContent = `Furthest back to win: P${w.slot}, ${w.driver}, ${w.year} ${w.race}`;
   el.append(legend);
   if (w) el.append(furthest);
 }

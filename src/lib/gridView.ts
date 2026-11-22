@@ -13,12 +13,18 @@ export function periodAverage(p: GridPeriod, m: Measure): number {
   return s.starts ? hits(s, m) / s.starts : 0;
 }
 
-export function slotPoints(slots: SlotCounts[], m: Measure): SlotPoint[] {
-  return slots.filter((s) => s.starts > 0).map((s) => {
+/** One entry per slot, null where nobody started from it (drawn as a gap). */
+export function slotSeries(slots: SlotCounts[], m: Measure): (SlotPoint | null)[] {
+  return slots.map((s) => {
+    if (s.starts === 0) return null;
     const k = hits(s, m);
     const [lo, hi] = wilson(k, s.starts);
     return { slot: s.slot, k, n: s.starts, pct: k / s.starts, lo, hi };
   });
+}
+
+export function slotPoints(slots: SlotCounts[], m: Measure): SlotPoint[] {
+  return slotSeries(slots, m).filter((p): p is SlotPoint => p !== null);
 }
 
 /** Circuits by pole win (or podium) share, highest first, ties by name. */

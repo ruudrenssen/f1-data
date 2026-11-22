@@ -53,3 +53,27 @@ test('no horizontal scroll on a phone', async ({ page }) => {
   await expect(page.locator('#grid-panel')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test('on a phone, picking a circuit scrolls its panel into view', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/grid?period=all');
+  await page.locator('.grid-row[data-ref="monaco"]').click();
+  await expect(page.locator('#grid-panel .panel-head')).toBeInViewport();
+});
+
+test('furthest-back winner names the race', async ({ page }) => {
+  await page.goto('/grid?period=all&circuit=monaco');
+  await expect(page.locator('.slot-furthest')).toHaveText('Furthest back to win: P14, Olivier Panis, 1996 Monaco Grand Prix');
+});
+
+test('panel series colours differ from the above/below colours', async ({ page }) => {
+  await page.goto('/grid?circuit=monaco');
+  const stroke = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).stroke);
+  const fill = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  const above = await fill('.standout-above .grid-dot');
+  const below = await fill('.standout-below .grid-dot');
+  for (const s of [await stroke('.slot-line.win:not(.overall)'), await stroke('.slot-line.podium:not(.overall)')]) {
+    expect(s).not.toBe(above);
+    expect(s).not.toBe(below);
+  }
+});
