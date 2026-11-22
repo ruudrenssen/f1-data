@@ -1,4 +1,4 @@
-import type { ChampEntry, ChampionshipIndex, CircuitsFile, ForecastFile, ForecastIndex, IndexFile, RaceFile } from './types';
+import type { ChampEntry, ChampRound, ChampionshipIndex, CircuitsFile, ForecastFile, ForecastIndex, IndexFile, QualiFile, QualiIndex, RaceFile } from './types';
 
 const int = (v: string | null) => (v != null && /^\d+$/.test(v) ? Number(v) : null);
 
@@ -100,8 +100,23 @@ export function pickEntries(refs: string[], entries: Pick<ChampEntry, 'ref'>[]):
   return kept.length ? kept : entries.slice(0, DEFAULT_SHOWN).map((e) => e.ref);
 }
 
-export function championshipParams(season: number, mode: ChampMode, show: string[]): URLSearchParams {
-  return new URLSearchParams({ season: String(season), mode, show: show.join(',') });
+/** `round` is the 1-based round number; leave it out for the default (last run round). */
+export function championshipParams(season: number, mode: ChampMode, show: string[], round?: number): URLSearchParams {
+  const p = new URLSearchParams({ season: String(season), mode, show: show.join(',') });
+  if (round != null) p.set('round', String(round));
+  return p;
+}
+
+/** Index of the last run round (0 when none has run). */
+export function lastRunRound(rounds: Pick<ChampRound, 'done'>[]): number {
+  return Math.max(0, rounds.findLastIndex((r) => r.done));
+}
+
+/** Round index from the URL's 1-based `round`; unknown or unrun rounds → the last run round. */
+export function parseChampionshipRound(params: URLSearchParams, rounds: Pick<ChampRound, 'round' | 'done'>[]): number {
+  const n = int(params.get('round'));
+  const i = rounds.findIndex((r) => r.round === n);
+  return i >= 0 && rounds[i].done ? i : lastRunRound(rounds);
 }
 
 export type ForecastTab = 'pace' | 'order' | 'chances';
@@ -125,4 +140,31 @@ export function parseForecastRace(params: URLSearchParams, file: Pick<ForecastFi
 
 export function parseForecastTab(param: string | null): ForecastTab {
   return param === 'order' || param === 'chances' ? param : 'pace';
+}
+
+export type QualiTab = 'race' | 'season';
+export type QualiMode = 'drivers' | 'teams';
+export type QualiSelection = { season: number; tab: QualiTab; raceId: number | null; mode: QualiMode };
+
+/** Unknown season → the latest; unknown tab → race; unknown mode → drivers. The race is checked against the season's file later. */
+export function parseQualifyingSelection(params: URLSearchParams, index: QualiIndex): Omit<QualiSelection, 'raceId'> & { race: number | null } {
+  const y = int(params.get('season'));
+  const season = y != null && index.seasons.some((s) => s.year === y) ? y : index.seasons.at(-1)!.year;
+  const tab: QualiTab = params.get('tab') === 'season' ? 'season' : 'race';
+  const mode: QualiMode = params.get('mode') === 'teams' ? 'teams' : 'drivers';
+  return { season, tab, race: int(params.get('race')), mode };
+}
+
+/** The race if the season has it, else the season's last race with lap times (some rows have positions only), else its last race. */
+export function pickQualiRace(race: number | null, file: Pick<QualiFile, 'races'>): number {
+  if (file.races.some((r) => r.raceId === race)) return race!;
+  return (file.races.findLast((r) => r.rows.some((x) => x.bestMs != null)) ?? file.races.at(-1)!).raceId;
+}
+
+/** The race only matters on the race tab, the mode only on the season tab. */
+export function qualifyingParams(sel: QualiSelection): URLSearchParams {
+  const p = new URLSearchParams({ season: String(sel.season), tab: sel.tab });
+  if (sel.tab === 'race' && sel.raceId != null) p.set('race', String(sel.raceId));
+  if (sel.tab === 'season') p.set('mode', sel.mode);
+  return p;
 }

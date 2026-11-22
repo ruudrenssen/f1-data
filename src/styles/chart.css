@@ -69,3 +69,16 @@
 .fc-meter { display: inline-block; width: 48px; height: 6px; margin-left: 0.4rem; background: var(--line); border-radius: 3px; vertical-align: middle; overflow: hidden; }
 .fc-meter > span { display: block; height: 100%; background: var(--fg); opacity: 0.6; }
 @media (max-width: 520px) { .fc-meter, .fc-chances .muted { display: none; } }
+.chart .decided-mark { stroke: var(--fg); stroke-dasharray: 4 3; pointer-events: none; }
+.chart .decided-label { fill: var(--fg); font-size: 12px; font-weight: 600; pointer-events: none; }
+.chart .qr-pos, .chart .qr-gained, .chart .qr-tag { fill: var(--muted); font-size: 12px; }
+.chart .qr-code { fill: var(--fg); font-weight: 600; font-size: 12px; }
+.chart .qr-gained.up { fill: #1a9e55; }
+.chart .qr-gained.down { fill: var(--accent); }
+.chart .qr-tag { font-size: 11px; font-style: italic; }
+.chart .qr-cut line { stroke: var(--line); stroke-dasharray: 3 3; }
+.chart .qr-cut text { fill: var(--muted); font-size: 10px; }
+.chart .qr-break { stroke: var(--card); stroke-width: 3; }
+.chart .qr-row:hover .qr-hit { fill: var(--line); opacity: 0.35; }
+.chart .qs-row.faded { opacity: 0.4; }
+.chart .qs-label { fill: var(--fg); font-size: 12px; }
