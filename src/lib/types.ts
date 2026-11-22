@@ -55,3 +55,7 @@ export type ForecastRound = { raceId: number; round: number; name: string; date:
 export type ForecastAccuracy = { races: number; teamErrorMs: number | null; baselineErrorMs: number | null; winnersRight: number };
 export type ForecastFile = { year: number; rounds: ForecastRound[]; accuracy: ForecastAccuracy };
 export type ForecastIndex = { seasons: number[] };
+
+/** One row of an all-time leaderboard. For a team, `ref` and `constructorRef` are both its constructorRef and `starts` counts races entered. */
+export type GoatEntry = { ref: string; name: string; constructorRef: string; value: number; rank: number; firstYear: number; lastYear: number; starts: number };
+export type GoatsFile = { wins: GoatEntry[]; poles: GoatEntry[]; dnfs: GoatEntry[]; driverTitles: GoatEntry[]; teamTitles: GoatEntry[]; lastCompleteSeason: number };
