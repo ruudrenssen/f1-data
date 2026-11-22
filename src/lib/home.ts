@@ -86,7 +86,9 @@ export function champTeaser(file: ChampionshipFile): ChampTeaser {
 }
 
 export type TeamBar = { team: string; constructorRef: string; color: string; ms: number };
-const bar = (t: { team: string; constructorRef: string }, ms: number): TeamBar => ({ team: t.team, constructorRef: t.constructorRef, color: teamColor(t.constructorRef), ms });
+/** Team names as on the cars: "Haas F1 Team" → "Haas". */
+export const shortTeam = (team: string) => team.replace(/ F1 Team$/, '');
+const bar = (t: { team: string; constructorRef: string }, ms: number): TeamBar => ({ team: shortTeam(t.team), constructorRef: t.constructorRef, color: teamColor(t.constructorRef), ms });
 
 /** "a second" when the value rounds to 1.0 s, else tenths: 527 → "0.5 s". */
 export function headlineSeconds(ms: number): string {

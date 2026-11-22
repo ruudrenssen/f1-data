@@ -1,0 +1,19 @@
+---
+interface Props { id: string; n: string; kicker: string; band: 'dark' | 'panel' | 'light' | 'red'; align?: 'left' | 'right'; wide?: boolean; /** Heading is one huge number; long = a number with more digits. */ big?: boolean; long?: boolean }
+const { id, n, kicker, band, align = 'right', wide = false, big = false, long = false } = Astro.props;
+const hasVisual = Astro.slots.has('visual');
+---
+<section class="chapter" id={id} data-chapter={id} data-band={band} data-align={align} data-wide={wide || !hasVisual ? '' : undefined}>
+  <div class="num par" aria-hidden="true">{n}</div>
+  <div class="inner">
+    {align === 'left' && hasVisual && <div class="reveal visual"><slot name="visual" /></div>}
+    <div>
+      <p class="kicker reveal">{kicker}</p>
+      <h2 class:list={['disp', 'reveal', { big, long }]}><slot name="heading" /></h2>
+      <p class="copy reveal"><slot name="copy" /></p>
+      {wide && hasVisual && <div class="visual"><slot name="visual" /></div>}
+      <div class="reveal"><slot name="cta" /></div>
+    </div>
+    {align !== 'left' && !wide && hasVisual && <div class="reveal visual"><slot name="visual" /></div>}
+  </div>
+</section>

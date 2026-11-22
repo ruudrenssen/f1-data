@@ -1,0 +1,19 @@
+---
+/** pct = bar width in % of the track; left = start in % (diverging/range); dot = marker position in % (range). */
+export type Bar = { label: string; value: string; pct: number; color: string; left?: number; dot?: number; fromRight?: boolean };
+interface Props { rows: Bar[]; variant?: 'plain' | 'diverging' | 'range'; label: string }
+const { rows, variant = 'plain', label } = Astro.props;
+const f = (n: number) => `${Math.round(n * 10) / 10}%`;
+---
+<ul class="bars" data-variant={variant} aria-label={label}>
+  {rows.map((r) => (
+    <li>
+      <span class="lbl">{r.label}</span>
+      <span class="track" aria-hidden="true">
+        <span class:list={['fill', { 'from-right': r.fromRight }]} style={`left:${f(r.left ?? 0)};width:${f(r.pct)};background:${r.color}`}></span>
+        {r.dot != null && <span class="dot" style={`left:${f(r.dot)};background:${r.color}`}></span>}
+      </span>
+      <span class="val">{r.value}</span>
+    </li>
+  ))}
+</ul>

@@ -1,26 +1,202 @@
 ---
+import { readFileSync } from 'node:fs';
 import Base from '../layouts/Base.astro';
+import BarList from '../components/home/BarList.astro';
+import Chapter from '../components/home/Chapter.astro';
+import Cta from '../components/home/Cta.astro';
+import { headlineSeconds, type HomeFile } from '../lib/home';
+import { linePath, scaleY } from '../lib/homePaths';
+import '../styles/home.css';
+
+// Written by `npm run data` (predev/prebuild).
+const home: HomeFile = JSON.parse(readFileSync('public/data/home.json', 'utf8'));
+const { gap, progress, stops, circuits, champ, quali, grid, forecast, goats } = home;
+
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const s1 = (ms: number) => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${(Math.abs(ms) / 1000).toFixed(2)}`;
+const pct = (v: number, max: number) => (max > 0 ? (100 * v) / max : 0);
+
+// 01 Lap times: gap to the leader, behind plotted downward.
+const GAP_BOX = { w: 1000, h: 300, pad: 20 };
+const gapMax = gap ? Math.ceil(gap.maxGapS) : 1;
+const gapPaths = gap?.lines.map((l) => ({ ...l, d: linePath(l.gapsS, GAP_BOX, 0, gapMax, { invert: true, startAt: 0 }), y: scaleY(l.finalGapS, GAP_BOX, 0, gapMax, true) })) ?? [];
+const winnerMax = gap ? Math.round(Math.max(...gap.lines[0].gapsS)) : 0;
+
+// 02 Team progression: diverging around the middle; negative = gained (bar grows left).
+const progMax = progress ? Math.max(...progress.rows.map((r) => Math.abs(r.ms))) : 1;
+const progRows = progress?.rows.map((r) => {
+  const w = pct(Math.abs(r.ms), progMax) / 2;
+  return { label: r.team, value: s1(r.ms), color: r.color, pct: w, left: r.ms < 0 ? 50 - w : 50, fromRight: r.ms < 0 };
+}) ?? [];
+
+// 03 Pit stops.
+const stopMax = stops ? Math.max(...stops.rows.map((r) => r.ms)) : 1;
+const stopRows = stops?.rows.map((r) => ({ label: r.team, value: `${(r.ms / 1000).toFixed(2)} s`, color: r.color, pct: pct(r.ms, stopMax) })) ?? [];
+
+// 04 Circuits: anchor family on the left half of an ellipse, the opposite family on the right.
+const NET = { w: 600, h: 400 };
+const nodePos = new Map<string, { x: number; y: number }>();
+if (circuits) {
+  for (const fam of ['anchor', 'opposite'] as const) {
+    const list = circuits.nodes.filter((n) => n.family === fam);
+    list.forEach((n, i) => {
+      const t = list.length === 1 ? 0.5 : i / (list.length - 1);
+      const a = (fam === 'anchor' ? 0.6 + t * 0.8 : -0.4 + t * 0.8) * Math.PI;
+      nodePos.set(n.ref, { x: Math.round(300 + Math.cos(a) * 230), y: Math.round(200 - Math.sin(a) * 140) });
+    });
+  }
+}
+
+// 05 Championship.
+const CH_BOX = { w: 1000, h: 300, pad: 10 };
+const chMax = champ ? Math.max(...champ.first.points, ...champ.second.points) : 1;
+const chLines = champ ? [champ.second, champ.first].map((l) => ({ ...l, d: linePath(l.points, CH_BOX, 0, chMax, { startAt: 0 }) })) : [];
+
+// 06 Qualifying.
+const qMax = quali ? Math.max(...quali.rows.map((r) => r.gapMs)) : 1;
+const qRows = quali?.rows.map((r) => ({ label: r.code, value: `+${(r.gapMs / 1000).toFixed(3)}`, color: r.color, pct: pct(r.gapMs, qMax) })) ?? [];
+
+// 07 Grid slot.
+const gRows = grid?.rows.map((r) => ({ label: r.name, value: `${r.pct}%`, color: '#fff', pct: r.pct })) ?? [];
+
+// 08 Forecast: range bars on a shared scale, dot = expected pace.
+const fLo = forecast ? Math.min(...forecast.rows.map((r) => r.lowMs)) : 0;
+const fHi = forecast ? Math.max(...forecast.rows.map((r) => r.highMs)) : 1;
+const fx = (ms: number) => pct(ms - fLo, fHi - fLo);
+const fRows = forecast?.rows.map((r) => ({ label: r.team, value: s1(r.ms), color: r.color, left: fx(r.lowMs), pct: fx(r.highMs) - fx(r.lowMs), dot: fx(r.ms) })) ?? [];
+const fBest = forecast?.rows[0]?.ms ?? 0;
+const fClose = forecast?.rows.filter((r) => r.ms - fBest <= 300) ?? [];
+const fSpread = fClose.length ? fClose.at(-1)!.ms - fBest : 0;
+
+// 09 GOATS.
+const wMax = goats.rows[0]?.wins ?? 1;
+const wRows = goats.rows.map((r) => ({ label: r.name, value: String(r.wins), color: r.color, pct: pct(r.wins, wMax) }));
 ---
-<Base title="Home">
-  <h1>F1 data visualisations</h1>
-  <ul class="cards">
-    <li><a href="/lap-times">Lap times</a><p class="muted">Lap-by-lap times per driver, with pit stops, retirements and safety car periods.</p></li>
-    <li><a href="/team-progress">Team progression</a><p class="muted">Race pace gained or lost per team, relative to the field, between two races.</p></li>
-    <li><a href="/pit-stops">Pit stops</a><p class="muted">Time the car stands still per team, for a race or a season, fastest first.</p></li>
-    <li><a href="/circuits">Circuit similarity</a><p class="muted">Which circuits reward the same car: teams strong at one tend to be strong at the other.</p></li>
-    <li><a href="/championship">Championship</a><p class="muted">Points per driver or team through the season, race by race.</p></li>
-    <li><a href="/qualifying">Qualifying</a><p class="muted">Qualifying order and gaps per GP, and who qualified best and gained most places per season.</p></li>
-    <li><a href="/grid">Grid slot</a><p class="muted">How much pole is worth at each circuit, and what every grid slot from P1 to P10 is worth there.</p></li>
-    <li><a href="/forecast">Race forecast</a><p class="muted">Expected team pace, finishing order and chances for a GP, from current form and similar circuits.</p></li>
-    <li><a href="/goats">GOATS</a><p class="muted">All-time leaderboards: most wins, poles, titles and DNFs.</p></li>
-  </ul>
+<Base title="Home" bleed>
+  <div class="home">
+    <slot name="hero" />
+
+    {gap && (
+      <Chapter id="laps" n="01" kicker="Lap times · gap view" band="dark" wide>
+        <Fragment slot="heading">{winnerMax} seconds behind. Then the win.</Fragment>
+        <Fragment slot="copy">Abu Dhabi 2021: the winner and the runner-up, each line their gap to whoever led that lap. The lower the line, the further behind.</Fragment>
+        <svg slot="visual" viewBox="0 0 1000 300" role="img" aria-label={`Gap to the leader per lap for ${gap.lines.map((l) => l.code).join(' and ')}`}>
+          <line x1="0" x2="1000" y1="20" y2="20" stroke="#3a3a46" />
+          <text x="0" y="10" fill="#7d7d8a" font-size="14">leading</text>
+          <text x="0" y="296" fill="#7d7d8a" font-size="14">{gapMax} s behind</text>
+          {gapPaths.slice().reverse().map((l) => <path class="sdraw" d={l.d} pathLength="1" fill="none" stroke={l.color} stroke-width="4" stroke-linejoin="round" />)}
+          {gapPaths.map((l, i) => <text x="1000" y={i === 0 ? l.y - 14 : l.y + 30} fill={l.color} font-size="18" font-weight="700" text-anchor="end">{i === 0 ? `${l.code} wins` : `${l.code} ${s1(l.finalGapS * 1000)} s`}</text>)}
+        </svg>
+        <Cta slot="cta" href="/lap-times?race=1073&mode=gap" label="Open lap times" />
+      </Chapter>
+    )}
+
+    {progress && (
+      <Chapter id="progress" n="02" kicker="Team progression" band="light" align="left">
+        <Fragment slot="heading">{progress.gainer.team} found {headlineSeconds(progress.gainer.ms)}.</Fragment>
+        <Fragment slot="copy">Race pace from the {progress.fromName.replace(' Grand Prix', '')} to the {progress.toName.replace(' Grand Prix', '')} GP {progress.year}, per 90-second lap, against the field. {progress.loser.team} lost the most.</Fragment>
+        <div slot="visual">
+          <BarList rows={progRows} variant="diverging" label={`Race pace gained or lost per team, ${progress.year}`} />
+          <p class="note">Left: gained. Right: lost. Seconds per lap.</p>
+        </div>
+        <Cta slot="cta" href={`/team-progress?season=${progress.year}`} label="Compare two races" />
+      </Chapter>
+    )}
+
+    {stops && (
+      <Chapter id="stops" n="03" kicker="Pit stops" band="dark" big>
+        <Fragment slot="heading">{(stops.fastest.ms / 1000).toFixed(1)}<span class="unit"> s</span></Fragment>
+        <Fragment slot="copy">{stops.fastest.driver}'s car stood still for {(stops.fastest.ms / 1000).toFixed(1)} seconds at the {stops.fastest.race}{' '}{stops.fastest.year}, the quickest stop since 2024. The bars show each team's typical stop in {stops.year}.</Fragment>
+        <BarList slot="visual" rows={stopRows} label={`Typical stationary time per team, ${stops.year}`} />
+        <Cta slot="cta" href={`/pit-stops?season=${stops.year}`} label="Compare pit crews" />
+      </Chapter>
+    )}
+
+    {circuits && (
+      <Chapter id="circuits" n="04" kicker="Circuit similarity" band="panel" align="left">
+        <Fragment slot="heading">Fast at {circuits.anchor}? Expect {circuits.partner.name}.</Fragment>
+        <Fragment slot="copy">Teams that shine at one circuit tend to shine at its family. {circuits.anchor}'s opposite is {circuits.opposite.name}. Seasons 2014 to 2025.</Fragment>
+        <svg slot="visual" viewBox={`0 0 ${NET.w} ${NET.h}`} role="img" aria-label={`Circuit families around ${circuits.anchor}`}>
+          {circuits.links.map((l) => {
+            const a = nodePos.get(l.a)!, b = nodePos.get(l.b)!;
+            return <>
+              <path class={l.r > 0 ? 'sdraw' : undefined} d={`M${a.x} ${a.y} L${b.x} ${b.y}`} pathLength="1" fill="none" stroke={l.r > 0 ? '#e10600' : '#5a5a66'} stroke-width={l.r > 0 ? 2 + l.r * 8 : 2} stroke-dasharray={l.r > 0 ? undefined : '6 8'} />
+              <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 8} fill={l.r > 0 ? '#f1f1f4' : '#9a9aa6'} font-size="15" font-weight="700" text-anchor="middle">{l.r > 0 ? '+' : '−'}{Math.abs(l.r).toFixed(2)}</text>
+            </>;
+          })}
+          {circuits.nodes.map((n) => {
+            const p = nodePos.get(n.ref)!;
+            return <>
+              <circle cx={p.x} cy={p.y} r="14" fill={n.family === 'anchor' ? '#e10600' : '#9a9aa6'} />
+              <text x={p.x} y={p.y + (p.y < 200 ? -24 : 38)} fill="#f1f1f4" font-size="17" font-weight="700" text-anchor="middle">{n.name}</text>
+            </>;
+          })}
+        </svg>
+        <Cta slot="cta" href="/circuits" label="Explore circuit families" />
+      </Chapter>
+    )}
+
+    {champ && (
+      <Chapter id="champ" n="05" kicker="Championship" band="light">
+        <Fragment slot="heading">{champ.first.points.at(-1)}<br /><span class="dim">to {champ.second.points.at(-1)}</span></Fragment>
+        <Fragment slot="copy">{champ.rounds} rounds, two drivers, {(champ.first.points.at(-1)! - champ.second.points.at(-1)!)} points: {champ.year}. Slide through any season and see when the title was decided.</Fragment>
+        <svg slot="visual" viewBox="0 0 1000 320" role="img" aria-label={`${champ.year} drivers' points per round, ${champ.first.code} and ${champ.second.code}`}>
+          <line x1="0" x2="1000" y1="290" y2="290" stroke="#c9c9d2" />
+          {chLines.map((l) => <path class="sdraw" d={l.d} pathLength="1" fill="none" stroke={l.color === '#27F4D2' ? '#00A19B' : l.color} stroke-width="5" stroke-linejoin="round" />)}
+          <text x="1000" y="-6" fill={champ.first.color} font-size="20" font-weight="700" text-anchor="end">{champ.first.code}</text>
+          <text x="1000" y="36" fill={champ.second.color === '#27F4D2' ? '#00A19B' : champ.second.color} font-size="20" font-weight="700" text-anchor="end">{champ.second.code}</text>
+        </svg>
+        <Cta slot="cta" href={`/championship?season=${champ.year}`} label="Relive a season" />
+      </Chapter>
+    )}
+
+    {quali && (
+      <Chapter id="quali" n="06" kicker="Qualifying" band="dark" align="left" big long>
+        <Fragment slot="heading">{(quali.best.gapMs / 1000).toFixed(3)}<span class="unit"> s</span></Fragment>
+        <Fragment slot="copy">{quali.best.name}'s typical gap to the fastest lap anyone set all weekend. Nobody qualified closer in {quali.year}.</Fragment>
+        <div slot="visual">
+          <BarList rows={qRows} label={`Median qualifying gap per driver, ${quali.year}`} />
+          <p class="note">Median gap to the fastest lap of the weekend, {quali.year}.</p>
+        </div>
+        <Cta slot="cta" href={`/qualifying?season=${quali.year}&tab=season`} label="Open qualifying" />
+      </Chapter>
+    )}
+
+    {grid && (
+      <Chapter id="grid" n="07" kicker="Grid slot" band="red" wide>
+        <Fragment slot="heading">Pole wins {grid.top.pct}% at {grid.top.name}. At {grid.bottom.name}, {grid.bottom.pct}%.</Fragment>
+        <Fragment slot="copy">How often the pole sitter won, since 2000, at circuits on this year's calendar with at least 8 races.</Fragment>
+        <div slot="visual" style="max-width: 900px; margin-bottom: 40px;">
+          <BarList rows={gRows} label="Races won from pole since 2000" />
+        </div>
+        <Cta slot="cta" href="/grid?period=2000" label="What's a grid slot worth?" dark />
+      </Chapter>
+    )}
+
+    {forecast && (
+      <Chapter id="forecast" n="08" kicker={forecast.upcoming ? 'Race forecast · next up' : 'Race forecast · last forecast'} band="dark">
+        <Fragment slot="heading">{forecast.circuit}: {fClose.length > 1 ? `${WORDS[fClose.length] ?? fClose.length} teams within ${headlineSeconds(fSpread)}.` : `${forecast.rows[0].team} by ${headlineSeconds(forecast.rows[1].ms - fBest)}.`}</Fragment>
+        <Fragment slot="copy">Expected race pace {forecast.upcoming ? 'for the next GP' : 'for the last GP we forecast'}, from recent form and similar circuits. The favourite, {forecast.favourite.name}, wins {Math.round(forecast.favourite.win * 100)}% of our simulations.</Fragment>
+        <div slot="visual">
+          <BarList rows={fRows} variant="range" label={`Forecast race pace per team, ${forecast.circuit} ${forecast.year}`} />
+          <p class="note">Seconds per 90-second lap against the field, with the likely range.</p>
+        </div>
+        <Cta slot="cta" href={`/forecast?season=${forecast.year}&race=${forecast.raceId}`} label="See the forecast" />
+      </Chapter>
+    )}
+
+    <Chapter id="goats" n="09" kicker="GOATS" band="panel" big>
+      <Fragment slot="heading">{goats.rows[0]?.wins}</Fragment>
+      <Fragment slot="copy">Grand Prix wins for {goats.rows[0]?.name}. All-time boards for wins, poles, titles and DNFs, for any range of years.</Fragment>
+      <BarList slot="visual" rows={wRows} label="Most Grand Prix wins" />
+      <Cta slot="cta" href="/goats" label="See the leaderboards" />
+    </Chapter>
+
+    <footer class="home-footer">
+      <div class="inner">
+        <h2 class="disp reveal">Pick a race.</h2>
+        <Cta href="/lap-times" label="Start with lap times" pulse />
+      </div>
+    </footer>
+  </div>
 </Base>
-<style>
-  .cards { list-style: none; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-  .cards li { position: relative; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 1rem; transition: border-color 0.15s; }
-  .cards li:hover, .cards li:focus-within { border-left-color: var(--accent); }
-  .cards a { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--fg); text-decoration: none; }
-  /* The whole card is the link's hit area. */
-  .cards a::after { content: ''; position: absolute; inset: 0; }
-  .cards p { margin: 0.5rem 0 0; }
-</style>
