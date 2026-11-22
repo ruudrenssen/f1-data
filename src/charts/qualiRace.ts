@@ -9,11 +9,15 @@ const margin = { top: 6, right: 52, bottom: 6, left: 74 };
 /** Space after the bar for the "+1.114" label. */
 const LABEL_W = 52;
 
-/** ▲3 / ▼1 / 0; DNF for a driver who wasn't classified; — when the race has no result yet. */
-export function formatGained(gained: number | null, status: string | null): string {
-  if (status === null) return '—';
-  if (gained === null) return 'DNF';
-  return gained > 0 ? `▲${gained}` : gained < 0 ? `▼${-gained}` : '0';
+/**
+ * ▲3 / ▼1 / 0. A finisher without a qualifying position shows their finish (P5); a non-finisher DNF;
+ * a driver without a result in a race that was run DNS; — while the race has no result at all.
+ */
+export function formatGained(r: Pick<QualiRow, 'gained' | 'finish' | 'status'>, raceHasResult: boolean): string {
+  if (!raceHasResult) return '—';
+  if (r.gained != null) return r.gained > 0 ? `▲${r.gained}` : r.gained < 0 ? `▼${-r.gained}` : '0';
+  if (r.finish != null) return `P${r.finish}`;
+  return r.status === null ? 'DNS' : 'DNF';
 }
 
 /** 201 → "+0.201" */
@@ -53,6 +57,7 @@ export function renderQualiRace(el: HTMLElement, race: QualiRace, colors: Map<st
   const tooltip = d3.select(el).append('div').attr('class', 'tooltip').style('opacity', 0);
   const fastest = race.rows.find((r) => r.gapMs === 0);
   const anyTimes = race.rows.some((r) => r.bestMs != null);
+  const hasResult = race.rows.some((r) => r.status != null);
 
   race.rows.forEach((r, i) => {
     const y0 = ys[i];
@@ -76,12 +81,12 @@ export function renderQualiRace(el: HTMLElement, race: QualiRace, colors: Map<st
       if (r.tag != null) label.append('tspan').attr('class', 'qr-tag').attr('dx', 6).text(sessionName(r.tag));
     }
     row.append('text').attr('class', `qr-gained${r.gained != null && r.gained > 0 ? ' up' : r.gained != null && r.gained < 0 ? ' down' : ''}`)
-      .attr('x', innerW + margin.right - 6).attr('y', mid).attr('text-anchor', 'end').text(formatGained(r.gained, r.status));
+      .attr('x', innerW + margin.right - 6).attr('y', mid).attr('text-anchor', 'end').text(formatGained(r, hasResult));
 
     row.on('mousemove', (e) => {
       const [px, py] = d3.pointer(e, el);
       const times = r.times.map((t, k) => (t == null ? '' : `<tr><td>Q${k + 1}</td><td>${lapTime(t)}</td></tr>`)).join('');
-      const finish = r.status === null ? 'No result yet' : r.finish != null ? `Finished P${r.finish}` : r.status;
+      const finish = !hasResult ? 'No result yet' : r.status === null ? 'No result' : r.finish != null ? `Finished P${r.finish}` : r.status;
       tooltip.html(`<b>${r.name}</b> · ${r.team}<table>${times}</table>${finish}`).style('opacity', 1)
         .style('left', `${Math.min(px + 12, width - 180)}px`).style('top', `${py + 12}px`);
     }).on('mouseleave', () => tooltip.style('opacity', 0));

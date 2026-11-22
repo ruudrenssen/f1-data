@@ -60,3 +60,10 @@ test('fits a phone', async ({ page }) => {
   await expect(page.locator('#chart-gap .qs-row').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test('a season that fails to load says so on the Season tab', async ({ page }) => {
+  await page.route('**/data/qualifying/2023.json', (r) => r.abort());
+  await page.goto('/qualifying?season=2023&tab=season');
+  await expect(page.locator('#error')).toContainText("Couldn't load data for this season.");
+  await expect(page.locator('#coverage')).toBeHidden();
+});

@@ -16,6 +16,7 @@ import '../styles/chart.css';
     <button type="button" role="tab" id="tab-race" aria-controls="panel-race" aria-selected="true">Race</button>
     <button type="button" role="tab" id="tab-season" aria-controls="panel-season" aria-selected="false">Season</button>
   </div>
+  <p class="error" id="error" hidden></p>
   <p class="muted" id="coverage" hidden></p>
   <p class="warning" id="warning" hidden></p>
   <section id="panel-race" role="tabpanel" aria-labelledby="tab-race">
@@ -70,6 +71,7 @@ import '../styles/chart.css';
   const coverage = $<HTMLParagraphElement>('coverage');
   const warning = $<HTMLParagraphElement>('warning');
   const noTimes = $<HTMLParagraphElement>('notimes');
+  const errorEl = $<HTMLParagraphElement>('error');
 
   let index: QualiIndex;
   let file: QualiFile | null = null;
@@ -78,7 +80,12 @@ import '../styles/chart.css';
   let colors = new Map<string, string>();
   let loading = 0;
 
-  const fail = (msg: string) => { chart.innerHTML = `<p class="error">${msg}</p>`; chartGap.replaceChildren(); chartGained.replaceChildren(); };
+  /** Shown above the tabs, so it's visible on either tab; clears the charts and the notes of the previous season. */
+  const fail = (msg: string) => {
+    errorEl.textContent = msg; errorEl.hidden = false;
+    coverage.hidden = true; warning.hidden = true; noTimes.hidden = true;
+    chart.replaceChildren(); chartGap.replaceChildren(); chartGained.replaceChildren();
+  };
 
   function updateUrl() {
     if (file) history.replaceState(null, '', `?${qualifyingParams({ season: file.year, tab, raceId: Number(raceSel.value) || null, mode })}`);
@@ -95,6 +102,7 @@ import '../styles/chart.css';
 
   function draw() {
     if (!file) return;
+    errorEl.hidden = true;
     const n = file.races.length;
     coverage.hidden = n >= file.totalRaces;
     coverage.textContent = `Qualifying data for ${n} of ${file.totalRaces} races.`;
