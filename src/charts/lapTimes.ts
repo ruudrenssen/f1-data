@@ -146,7 +146,7 @@ export function renderLapTimes(el: HTMLElement, race: RaceFile, driverIds: numbe
 }
 
 /** The second driver of each team (in results order) gets a dashed line. */
-function secondDrivers(drivers: Driver[]): Set<number> {
+export function secondDrivers(drivers: Driver[]): Set<number> {
   const seen = new Set<number>();
   const out = new Set<number>();
   for (const d of drivers) {
