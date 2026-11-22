@@ -4,6 +4,7 @@ import Base from '../layouts/Base.astro';
 import BarList from '../components/home/BarList.astro';
 import Chapter from '../components/home/Chapter.astro';
 import Cta from '../components/home/Cta.astro';
+import Hero from '../components/home/Hero.astro';
 import { headlineSeconds, type HomeFile } from '../lib/home';
 import { linePath, scaleY } from '../lib/homePaths';
 import '../styles/home.css';
@@ -74,7 +75,7 @@ const wRows = goats.rows.map((r) => ({ label: r.name, value: String(r.wins), col
 ---
 <Base title="Home" bleed>
   <div class="home">
-    <slot name="hero" />
+    {home.hero.length > 0 && <Hero races={home.hero} seasons={home.lastYear - 1950 + 1} />}
 
     {gap && (
       <Chapter id="laps" n="01" kicker="Lap times · gap view" band="dark" wide>

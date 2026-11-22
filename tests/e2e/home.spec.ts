@@ -35,3 +35,25 @@ test('no sideways scroll on a phone', async ({ page }) => {
   await page.goto('/');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test('the hero shows one race and alternates between reloads', async ({ page }) => {
+  const seen = new Set<string>();
+  for (let i = 0; i < 12; i++) {
+    await page.goto('/');
+    const visible = page.locator('[data-hero]:visible');
+    await expect(visible).toHaveCount(1);
+    seen.add((await visible.getAttribute('data-hero'))!);
+  }
+  expect(seen.size).toBeGreaterThanOrEqual(2);
+});
+
+test('without JavaScript the first hero race and every chapter show', async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(page.locator('[data-hero]:visible')).toHaveCount(1);
+  await expect(page.locator('[data-hero]').first()).toBeVisible();
+  await expect(page.locator('section[data-chapter]')).toHaveCount(9);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('seasons.');
+  await ctx.close();
+});
