@@ -84,7 +84,6 @@ const wRows = goats.rows.map((r) => ({ label: r.name, value: String(r.wins), col
         <svg slot="visual" viewBox="0 0 1000 300" role="img" aria-label={`Gap to the leader per lap for ${gap.lines.map((l) => l.code).join(' and ')}`}>
           <line x1="0" x2="1000" y1="20" y2="20" stroke="#3a3a46" />
           <text x="0" y="10" fill="#7d7d8a" font-size="14">leading</text>
-          <text x="0" y="296" fill="#7d7d8a" font-size="14">{gapMax} s behind</text>
           {gapPaths.slice().reverse().map((l) => <path class="sdraw" d={l.d} pathLength="1" fill="none" stroke={l.color} stroke-width="4" stroke-linejoin="round" />)}
           {gapPaths.map((l, i) => <text x="1000" y={i === 0 ? l.y - 14 : l.y + 30} fill={l.color} font-size="18" font-weight="700" text-anchor="end">{i === 0 ? `${l.code} wins` : `${l.code} ${s1(l.finalGapS * 1000)} s`}</text>)}
         </svg>
