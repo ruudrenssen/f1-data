@@ -10,6 +10,7 @@ import Base from '../layouts/Base.astro';
   </div>
   <div class="boards">
     <section class="goat-board" data-board="wins"><h2>Race wins</h2><div class="goat-body"></div><button type="button" class="goat-more">Show more</button></section>
+    <section class="goat-board" data-board="winpct"><h2>Win percentage</h2><p class="muted board-note">At least 10 starts in the range.</p><div class="goat-body"></div><button type="button" class="goat-more">Show more</button></section>
     <section class="goat-board" data-board="poles"><h2>Pole positions</h2><div class="goat-body"></div><button type="button" class="goat-more">Show more</button></section>
     <section class="goat-board" data-board="titles">
       <div class="board-head">
@@ -33,6 +34,7 @@ import Base from '../layouts/Base.astro';
   .goat-board h2 { font-size: 1.15rem; margin: 0.25rem 0 0.75rem; }
   .board-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
   .board-head h2 { margin: 0; }
+  .board-note { margin: -0.5rem 0 0.75rem; }
   .toggle { display: inline-flex; min-height: var(--control-h); border: 1px solid var(--line); border-radius: var(--control-radius); overflow: hidden; }
   .toggle button { font: inherit; font-size: 0.95rem; padding: 0 1rem; border: 0; background: var(--card); color: var(--fg); cursor: pointer; }
   .toggle button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
@@ -64,9 +66,9 @@ import Base from '../layouts/Base.astro';
   import { assignTeamColors } from '../lib/teamColors';
   import type { GoatBoards, GoatEntry, GoatsFile } from '../lib/types';
 
-  type Board = 'wins' | 'poles' | 'titles' | 'dnfs';
-  const BOARDS: Board[] = ['wins', 'poles', 'titles', 'dnfs'];
-  const expanded: Record<Board, boolean> = { wins: false, poles: false, titles: false, dnfs: false };
+  type Board = 'wins' | 'winpct' | 'poles' | 'titles' | 'dnfs';
+  const BOARDS: Board[] = ['wins', 'winpct', 'poles', 'titles', 'dnfs'];
+  const expanded: Record<Board, boolean> = { wins: false, winpct: false, poles: false, titles: false, dnfs: false };
   let teams = false;
   let boards: GoatBoards;
   let colors = new Map<string, string>();
@@ -76,6 +78,7 @@ import Base from '../layouts/Base.astro';
 
   function entries(b: Board): GoatEntry[] {
     if (b === 'titles') return teams ? boards.teamTitles : boards.driverTitles;
+    if (b === 'winpct') return boards.winPct;
     return boards[b];
   }
 
@@ -84,7 +87,7 @@ import Base from '../layouts/Base.astro';
     const body = section.querySelector<HTMLElement>('.goat-body')!;
     const list = entries(b);
     if (list.length) {
-      renderBoard(body, list, colors, { unit: b === 'titles' && teams ? 'races' : 'starts', expanded: expanded[b] });
+      renderBoard(body, list, colors, { unit: b === 'titles' && teams ? 'races' : 'starts', expanded: expanded[b], percent: b === 'winpct' });
     } else {
       const p = document.createElement('p');
       p.className = 'muted';

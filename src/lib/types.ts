@@ -91,14 +91,16 @@ export type QualiFile = { year: number; totalRaces: number; thin: boolean; races
 export type QualiIndex = { seasons: { year: number; races: number; totalRaces: number }[] };
 
 /** One row of an all-time leaderboard. For a team, `ref` and `constructorRef` are both its constructorRef and `starts` counts races entered. */
-export type GoatEntry = { ref: string; name: string; constructorRef: string; value: number; rank: number; firstYear: number; lastYear: number; starts: number };
+export type GoatEntry = { ref: string; name: string; constructorRef: string; value: number; rank: number; firstYear: number; lastYear: number; starts: number;
+  /** Win percentage board only: wins behind the percentage in `value`. */
+  wins?: number };
 /** [driver index, starts (distinct races), wins, poles, DNFs, title 0|1, [team index, starts][] (for the favourite team only)] for one season. */
 export type GoatsDriverSeason = [driver: number, starts: number, wins: number, poles: number, dnfs: number, title: 0 | 1, teamStarts: [team: number, starts: number][]];
 /** [team index, races entered, title 0|1] for one season. */
 export type GoatsTeamSeason = [team: number, races: number, title: 0 | 1];
 export type GoatsFile = { firstYear: number; lastYear: number; lastCompleteSeason: number; drivers: { ref: string; name: string }[]; teams: { ref: string; name: string }[];
   seasons: { year: number; drivers: GoatsDriverSeason[]; teams: GoatsTeamSeason[] }[] };
-export type GoatBoards = { wins: GoatEntry[]; poles: GoatEntry[]; dnfs: GoatEntry[]; driverTitles: GoatEntry[]; teamTitles: GoatEntry[] };
+export type GoatBoards = { wins: GoatEntry[]; winPct: GoatEntry[]; poles: GoatEntry[]; dnfs: GoatEntry[]; driverTitles: GoatEntry[]; teamTitles: GoatEntry[] };
 
 export type SlotCounts = { slot: number; starts: number; wins: number; podiums: number };
 /** driver = "Forename Surname"; race = the GP name that year ("Monaco Grand Prix"). */
