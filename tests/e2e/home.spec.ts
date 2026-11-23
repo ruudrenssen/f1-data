@@ -65,3 +65,12 @@ test('the hero highlights two cars in two different grays', async ({ page }) => 
   const strokes = await page.locator('[data-hero]:visible path[stroke-width="4"]').evaluateAll((els) => els.map((e) => e.getAttribute('stroke')));
   expect(strokes.sort()).toEqual(['#8a8a96', '#f1f1f4']);
 });
+
+test('circuit links are red only inside the anchor family', async ({ page }) => {
+  await page.goto('/');
+  const reds = await page.locator('#circuits path[stroke="#e10600"]').count();
+  const grays = await page.locator('#circuits path[data-family="opposite"]').evaluateAll((els) => els.map((e) => e.getAttribute('stroke')));
+  expect(reds).toBeGreaterThan(0);
+  expect(grays.length).toBeGreaterThan(0);
+  for (const s of grays) expect(s).toBe('#9a9aa6');
+});
