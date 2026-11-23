@@ -48,7 +48,7 @@ The home page is a **portfolio piece** Rudy shows to other people. It has to pro
 
 Values in `{braces}` come from the data at build time, so they update after `npm run fetch:kaggle`. Sections 01, 04 and 05 tell a fixed story (Abu Dhabi 2021, Monza/Baku, 2021 title); their visuals still come from the data, only the headline copy is written by hand.
 
-Hero races: Abu Dhabi 2021 (VER, HAM · "One last lap."), Brazil 2008 (MAS, HAM · "One last corner."), Hungary 2021 (OCO, HAM · "One wild Sunday."), Canada 2011 (BUT, VET · "Last to first."). The hero's CTA links to that race on the lap-times page.
+Hero races: Abu Dhabi 2021 (VER, HAM · "one last lap."), Brazil 2008 (MAS, HAM · "one last corner."), Hungary 2021 (OCO, HAM · "one wild Sunday."), Canada 2011 (BUT, VET · "last to first."). The hero's CTA links to that race on the lap-times page.
 
 Each CTA deep-links to the matching view where the page supports it (for example the lap-times page in gap mode for Abu Dhabi 2021, the championship page for 2021, the forecast page for the next GP).
 

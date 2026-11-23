@@ -8,10 +8,10 @@ import type { ChampionshipFile, CircuitsFile, ForecastFile, GoatsFile, GridFile,
 
 /** The races the hero alternates between, in order; the first is the no-JS default. */
 export const HERO_PICKS: { raceId: number; highlight: [string, string]; line: string; story: string }[] = [
-  { raceId: 1073, highlight: ['VER', 'HAM'], line: 'One last lap.', story: 'The race where a title flipped on the final lap.' },
-  { raceId: 35, highlight: ['MAS', 'HAM'], line: 'One last corner.', story: 'Massa won the race, Hamilton won the title at the final corner.' },
-  { raceId: 1062, highlight: ['OCO', 'HAM'], line: 'One wild Sunday.', story: 'A first-lap pile-up and a first win for Ocon.' },
-  { raceId: 847, highlight: ['BUT', 'VET'], line: 'Last to first.', story: 'Four hours of rain, and Button from the back to the win on the last lap.' },
+  { raceId: 1073, highlight: ['VER', 'HAM'], line: 'one last lap.', story: 'The race where a title flipped on the final lap.' },
+  { raceId: 35, highlight: ['MAS', 'HAM'], line: 'one last corner.', story: 'Massa won the race, Hamilton won the title at the final corner.' },
+  { raceId: 1062, highlight: ['OCO', 'HAM'], line: 'one wild Sunday.', story: 'A first-lap pile-up and a first win for Ocon.' },
+  { raceId: 847, highlight: ['BUT', 'VET'], line: 'last to first.', story: 'Four hours of rain, and Button from the back to the win on the last lap.' },
 ];
 
 /** positions[0] = grid slot (pit lane or none → last place), then one per completed lap. color null = faint. */
