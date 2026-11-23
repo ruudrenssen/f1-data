@@ -1,6 +1,8 @@
 import type { GoatBoards, GoatEntry, GoatsFile } from './types';
 
 const LIMIT = 25;
+/** The win percentage board leaves out drivers with fewer starts in the range. */
+export const MIN_STARTS = 10;
 
 /** Competition ranking (1, 2, 2, 4), ties ordered by name; drops zeros; keeps everyone tied with the last place. */
 export function rankEntries<T extends { value: number; name: string }>(rows: T[], limit = LIMIT): (T & { rank: number })[] {
@@ -40,13 +42,16 @@ export function aggregateGoats(file: GoatsFile, from: number, to: number): GoatB
     }
   }
   const favourite = (m: Map<number, number>) => [...m].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0];
-  const driverBoard = (k: number): GoatEntry[] => rankEntries([...drivers].map(([id, t]) => {
+  const driverEntry = (id: number, t: Tally, value: number) => {
     const fav = favourite(t.teams);
     return { ref: file.drivers[id].ref, name: file.drivers[id].name, constructorRef: fav == null ? file.drivers[id].ref : file.teams[fav].ref,
-      value: t.value[k], firstYear: t.first, lastYear: t.last, starts: t.starts };
-  }));
+      value, firstYear: t.first, lastYear: t.last, starts: t.starts };
+  };
+  const driverBoard = (k: number): GoatEntry[] => rankEntries([...drivers].map(([id, t]) => driverEntry(id, t, t.value[k])));
+  const winPct = rankEntries([...drivers].filter(([, t]) => t.starts >= MIN_STARTS)
+    .map(([id, t]) => ({ ...driverEntry(id, t, Math.round((1000 * t.value[0]) / t.starts) / 10), wins: t.value[0] })));
   return {
-    wins: driverBoard(0), poles: driverBoard(1), dnfs: driverBoard(2), driverTitles: driverBoard(3),
+    wins: driverBoard(0), winPct, poles: driverBoard(1), dnfs: driverBoard(2), driverTitles: driverBoard(3),
     teamTitles: rankEntries([...teams].map(([id, t]) => ({ ref: file.teams[id].ref, name: file.teams[id].name, constructorRef: file.teams[id].ref,
       value: t.value[0], firstYear: t.first, lastYear: t.last, starts: t.starts }))),
   };

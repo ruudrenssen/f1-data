@@ -4,7 +4,7 @@ import type { GoatEntry } from '../lib/types';
 export const SHORT = 10;
 
 /** One leaderboard as a ranked bar list. Bars are scaled to the board's top value. */
-export function renderBoard(el: HTMLElement, entries: GoatEntry[], colors: Map<string, string>, opts: { unit: string; expanded: boolean }): void {
+export function renderBoard(el: HTMLElement, entries: GoatEntry[], colors: Map<string, string>, opts: { unit: string; expanded: boolean; percent?: boolean }): void {
   const shown = opts.expanded ? entries : entries.filter((e) => e.rank <= SHORT);
   const top = entries[0]?.value ?? 1;
   const ol = document.createElement('ol');
@@ -21,7 +21,7 @@ export function renderBoard(el: HTMLElement, entries: GoatEntry[], colors: Map<s
     name.textContent = e.name;
     const value = document.createElement('span');
     value.className = 'goat-value';
-    value.textContent = String(e.value);
+    value.textContent = opts.percent ? `${e.value.toFixed(1)}%` : String(e.value);
     const track = document.createElement('span');
     track.className = 'goat-track';
     const bar = document.createElement('span');
@@ -32,8 +32,9 @@ export function renderBoard(el: HTMLElement, entries: GoatEntry[], colors: Map<s
     const detail = document.createElement('span');
     detail.className = 'goat-detail';
     const years = e.firstYear === e.lastYear ? String(e.firstYear) : `${e.firstYear}–${e.lastYear}`;
-    detail.textContent = `${years} · ${e.starts.toLocaleString('en-GB')} ${opts.unit}`;
-    li.setAttribute('aria-label', `${e.rank}. ${e.name}, ${e.value}. ${detail.textContent}`);
+    const starts = `${e.starts.toLocaleString('en-GB')} ${opts.unit}`;
+    detail.textContent = `${years} · ${e.wins != null ? `${e.wins} ${e.wins === 1 ? 'win' : 'wins'} from ${starts}` : starts}`;
+    li.setAttribute('aria-label', `${e.rank}. ${e.name}, ${value.textContent}. ${detail.textContent}`);
     li.append(rank, name, value, track, detail);
     ol.append(li);
   }

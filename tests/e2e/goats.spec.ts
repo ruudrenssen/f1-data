@@ -4,7 +4,7 @@ test('nav has GOATS and the page shows four boards of ten', async ({ page }) => 
   await page.goto('/');
   await page.getByRole('link', { name: 'GOATS' }).first().click();
   await expect(page).toHaveURL(/\/goats/);
-  await expect(page.locator('.goat-board')).toHaveCount(4);
+  await expect(page.locator('.goat-board')).toHaveCount(5);
   for (const b of ['wins', 'poles', 'titles', 'dnfs']) await expect(page.locator(`[data-board="${b}"] .goat-row`).nth(9)).toBeAttached();
   await expect(page.locator('[data-board="wins"] .goat-row').first()).toContainText('Lewis Hamilton');
 });
@@ -73,4 +73,14 @@ test('From after To moves To along', async ({ page }) => {
   await page.locator('#from').selectOption('1995');
   await expect(page.locator('#to')).toHaveValue('1995');
   await expect(page).toHaveURL(/from=1995&to=1995/);
+});
+
+test('win percentage board needs 10 starts and shows percentages', async ({ page }) => {
+  await page.goto('/goats');
+  const row = page.locator('[data-board="winpct"] .goat-row').first();
+  await expect(row).toContainText('Juan Fangio');
+  await expect(row.locator('.goat-value')).toHaveText('47.1%');
+  await row.focus();
+  await expect(row.locator('.goat-detail')).toContainText('24 wins from 51 starts');
+  await expect(page.getByText('At least 10 starts in the range.')).toBeVisible();
 });

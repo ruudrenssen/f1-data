@@ -45,6 +45,16 @@ describe('GOATS for a range of seasons', () => {
   it('single season has one year', () => {
     expect(aggregateGoats(f, 1988, 1988).wins[0]).toMatchObject({ ref: 'senna', value: 8, firstYear: 1988, lastYear: 1988 });
   });
+  it('win percentage: Fangio 47.1% all time, at least 10 starts', () => {
+    const b = aggregateGoats(f, 1950, 2026);
+    expect(b.winPct.slice(0, 3).map((e) => [e.ref, e.value, e.wins, e.starts])).toEqual([['fangio', 47.1, 24, 51], ['ascari', 40.6, 13, 32], ['clark', 34.7, 25, 72]]);
+    expect(b.winPct.find((e) => e.ref === 'wallard')).toBeUndefined();
+    expect(b.winPct.every((e) => e.starts >= 10)).toBe(true);
+  });
+  it('win percentage follows the range', () => {
+    expect(aggregateGoats(f, 1980, 1989).winPct[0]).toMatchObject({ ref: 'prost', value: 25.7 });
+    expect(aggregateGoats(f, 2026, 2026).winPct[0]).toMatchObject({ ref: 'antonelli', value: 45, wins: 9, starts: 20 });
+  });
   it('parses and clamps the range', () => {
     const p = (q: string) => parseGoatsRange(new URLSearchParams(q), f);
     expect(p('')).toEqual({ from: 1950, to: 2026 });
