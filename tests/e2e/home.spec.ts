@@ -54,7 +54,9 @@ test('without JavaScript the first hero race and every chapter show', async ({ b
   await expect(page.locator('[data-hero]:visible')).toHaveCount(1);
   await expect(page.locator('[data-hero]').first()).toBeVisible();
   await expect(page.locator('section[data-chapter]')).toHaveCount(9);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('seasons.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('2021 Abu Dhabi Grand Prix: One last lap.');
+  await expect(page.locator('[data-hero]').first().locator('.kicker')).toHaveText('Seventy-seven seasons · told through lap times, pit stops, points and grids');
+  await expect(page.locator('[data-hero]').first().locator('.copy')).toHaveText('The race where a title flipped on the final lap.');
   await ctx.close();
 });
 

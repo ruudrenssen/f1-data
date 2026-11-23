@@ -100,7 +100,7 @@ main.bleed { max-width: none; padding: 0; }
 .hero-fade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(13 13 18 / 0) 30%, var(--h-bg) 92%); }
 .hero-title { position: relative; max-width: 1280px; width: 100%; margin: 0 auto; }
 .hero-title .kicker { margin-bottom: 18px; }
-.hero h1 { margin: 0; font-size: clamp(42px, 8vw, 132px); line-height: .95; }
+.hero h1 { margin: 0; font-size: clamp(36px, 6vw, 100px); line-height: 1; max-width: 16ch; }
 .hero h1 .accent { color: var(--h-accent); }
 .hero .copy { margin: 28px 0 36px; max-width: 36rem; }
 .hero-ctas { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; }

@@ -8,10 +8,10 @@ import type { ChampionshipFile, CircuitsFile, ForecastFile, GoatsFile, GridFile,
 
 /** The races the hero alternates between, in order; the first is the no-JS default. */
 export const HERO_PICKS: { raceId: number; highlight: [string, string]; line: string; story: string }[] = [
-  { raceId: 1073, highlight: ['VER', 'HAM'], line: 'One last lap.', story: 'the race where a title flipped on the final lap.' },
+  { raceId: 1073, highlight: ['VER', 'HAM'], line: 'One last lap.', story: 'The race where a title flipped on the final lap.' },
   { raceId: 35, highlight: ['MAS', 'HAM'], line: 'One last corner.', story: 'Massa won the race, Hamilton won the title at the final corner.' },
-  { raceId: 1062, highlight: ['OCO', 'HAM'], line: 'One wild Sunday.', story: 'a first-lap pile-up and a first win for Ocon.' },
-  { raceId: 847, highlight: ['BUT', 'VET'], line: 'Last to first.', story: 'four hours of rain, and Button from the back to the win on the last lap.' },
+  { raceId: 1062, highlight: ['OCO', 'HAM'], line: 'One wild Sunday.', story: 'A first-lap pile-up and a first win for Ocon.' },
+  { raceId: 847, highlight: ['BUT', 'VET'], line: 'Last to first.', story: 'Four hours of rain, and Button from the back to the win on the last lap.' },
 ];
 
 /** positions[0] = grid slot (pit lane or none → last place), then one per completed lap. color null = faint. */
@@ -280,7 +280,7 @@ export function buildHomeFile(input: { races: RaceFile[]; seasons: SeasonFile[];
     const last = [...input.races].reverse().find((r) => r.drivers.filter((d) => r.laps[d.driverId]?.length).length >= 2);
     if (last) {
       const [w, s] = last.drivers.filter((d) => last.laps[d.driverId]?.length);
-      hero = heroRaces([last], [{ raceId: last.race.raceId, highlight: [w.code, s.code], line: 'Every lap counts.', story: `${last.race.year} ${last.race.name}, the latest race in the data.` }]);
+      hero = heroRaces([last], [{ raceId: last.race.raceId, highlight: [w.code, s.code], line: 'Every lap counts.', story: 'The latest race in the data.' }]);
     }
   }
   return {
