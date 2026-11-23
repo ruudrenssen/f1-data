@@ -128,3 +128,9 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/';
     <main class:list={{ bleed }}><slot /></main>
   </body>
 </html>
+
+<style>
+  html {
+    scroll-behavior: smooth;
+  }
+</style>
