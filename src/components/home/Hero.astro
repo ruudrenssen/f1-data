@@ -34,9 +34,9 @@ const paths = (r: HeroRace) => r.lines.map((l, i) => ({
       </div>
       <div class="hero-fade" aria-hidden="true"></div>
       <div class="hero-title">
-        <p class="kicker">{r.year} {r.name} · every car, every lap</p>
-        <h1 class="disp">{title}<br />seasons.<br /><span class="accent">{r.line}</span></h1>
-        <p class="copy">Formula 1 from 1950 to today, told through lap times, pit stops, points and grids. Behind this text: {r.story}</p>
+        <p class="kicker">{title} seasons · told through lap times, pit stops, points and grids</p>
+        <h1 class="disp">{r.year} {r.name}: <span class="accent">{r.line}</span></h1>
+        <p class="copy">{r.story}</p>
         <div class="hero-ctas">
           <Cta href={`/lap-times?race=${r.raceId}&mode=positions`} label="Relive the race" pulse />
           <a class="ghost" href="#laps">Scroll the story <span aria-hidden="true">↓</span></a>
