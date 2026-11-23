@@ -120,8 +120,11 @@ const wRows = goats.rows.map((r) => ({ label: r.name, value: String(r.wins), col
         <svg slot="visual" viewBox={`0 0 ${NET.w} ${NET.h}`} role="img" aria-label={`Circuit families around ${circuits.anchor}`}>
           {circuits.links.map((l) => {
             const a = nodePos.get(l.a)!, b = nodePos.get(l.b)!;
+            // Red only for links inside the anchor's family; the opposite family's own links are gray, negative links dashed.
+            const fam = l.r > 0 && circuits.nodes.some((n) => (n.ref === l.a || n.ref === l.b) && n.family === 'opposite') ? 'opposite' : 'anchor';
+            const stroke = l.r <= 0 ? '#5a5a66' : fam === 'opposite' ? '#9a9aa6' : '#e10600';
             return <>
-              <path class={l.r > 0 ? 'sdraw' : undefined} d={`M${a.x} ${a.y} L${b.x} ${b.y}`} pathLength="1" fill="none" stroke={l.r > 0 ? '#e10600' : '#5a5a66'} stroke-width={l.r > 0 ? 2 + l.r * 8 : 2} stroke-dasharray={l.r > 0 ? undefined : '6 8'} />
+              <path class={l.r > 0 ? 'sdraw' : undefined} data-family={l.r > 0 ? fam : undefined} d={`M${a.x} ${a.y} L${b.x} ${b.y}`} pathLength="1" fill="none" stroke={stroke} stroke-width={l.r > 0 ? 2 + l.r * 8 : 2} stroke-dasharray={l.r > 0 ? undefined : '6 8'} />
               <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 8} fill={l.r > 0 ? '#f1f1f4' : '#9a9aa6'} font-size="15" font-weight="700" text-anchor="middle">{l.r > 0 ? '+' : '−'}{Math.abs(l.r).toFixed(2)}</text>
             </>;
           })}
