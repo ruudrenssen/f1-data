@@ -238,7 +238,7 @@ export function latestCalendar(forecasts: ForecastFile[], circuits: CircuitsFile
 export type GridRow = { name: string; pct: number; races: number };
 export type GridTeaser = { period: string; rows: GridRow[]; top: GridRow; bottom: GridRow };
 
-/** Pole win % since 2000 for circuits on the latest calendar with enough races: top 4 and the lowest. */
+/** Pole win % since 2000 for circuits on the latest calendar with enough races: highest, lowest, and three at even steps between. */
 export function gridTeaser(file: GridFile, forecasts: ForecastFile[], circuits: CircuitsFile): GridTeaser | null {
   const p = file.periods.find((x) => x.id === '2000');
   if (!p) return null;
@@ -252,7 +252,19 @@ export function gridTeaser(file: GridFile, forecasts: ForecastFile[], circuits: 
   if (ranked.length < 2) return null;
   const top = ranked[0];
   const bottom = ranked.at(-1)!;
-  return { period: p.id, rows: [...ranked.slice(0, Math.min(4, ranked.length - 1)), bottom], top, bottom };
+  // Top and bottom are the extremes; the rows between are the circuits closest to even steps of pole win %.
+  const between = Math.min(3, ranked.length - 2);
+  const step = (top.pct - bottom.pct) / (between + 1);
+  const pool = ranked.slice(1, -1);
+  const middle: typeof ranked = [];
+  for (let k = 1; k <= between; k++) {
+    const target = top.pct - k * step;
+    let best = -1;
+    pool.forEach((c, i) => { if (best < 0 || Math.abs(c.pct - target) < Math.abs(pool[best].pct - target)) best = i; });
+    middle.push(pool.splice(best, 1)[0]);
+  }
+  middle.sort((a, b) => b.pct - a.pct || b.races - a.races);
+  return { period: p.id, rows: [top, ...middle, bottom], top, bottom };
 }
 
 export type GoatsTeaser = { rows: { name: string; color: string; wins: number }[] };

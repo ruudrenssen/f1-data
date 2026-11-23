@@ -122,6 +122,18 @@ describe('gridTeaser', () => {
     expect(g.bottom.pct).toBe(32);
     expect(g.rows).toHaveLength(5);
   });
+
+  it('shows the two extremes at top and bottom with roughly even steps between', () => {
+    const g = gridTeaser(real.grid, real.forecasts, real.circuits)!;
+    const pcts = g.rows.map((r) => r.pct);
+    expect(g.rows[0]).toEqual(g.top);
+    expect(g.rows.at(-1)).toEqual(g.bottom);
+    expect(new Set(g.rows.map((r) => r.name)).size).toBe(5);
+    for (let i = 1; i < pcts.length; i++) expect(pcts[i]).toBeLessThanOrEqual(pcts[i - 1]);
+    const step = (g.top.pct - g.bottom.pct) / 4;
+    // Each middle row sits close to its even step (within half a step).
+    for (let k = 1; k <= 3; k++) expect(Math.abs(pcts[k] - (g.top.pct - k * step))).toBeLessThanOrEqual(step / 2);
+  });
 });
 
 describe('goatsTeaser', () => {
